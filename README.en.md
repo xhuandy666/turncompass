@@ -5,7 +5,7 @@
 
 GPT-6.3 Astra can watch a screen recording, edit code, and run tests. I wondered how much of that I was actually using.
 
-I asked Astra to look through my Codex conversations and find places where I could save time. One pattern stood out. When Codex said a bug was fixed, I’d spend the next few turns asking the same questions. Did the fix get merged? Is that build running in staging? Did anyone try it on a real device? I could have put all three checks in the first prompt.
+I asked Astra to look through my Codex conversations and identify [where I could save the most time](#scenarios). One pattern stood out. When Codex said a bug was fixed, I’d spend the next few turns asking the same questions. Did the fix get merged? Is that build running in staging? Did anyone try it on a real device? I could have put all three checks in the first prompt.
 
 **Now I knew what I should have asked last time. What about the next project?**
 
@@ -20,7 +20,7 @@ That’s why I built **TurnCompass**, a sidebar plugin for Codex. Give GPT-6.3 A
 
 | Where you’re stuck | A prompt TurnCompass could draft |
 | --- | --- |
-| **You only have a rough idea.** “I want an AI newsletter that takes less work each morning.” | Connect story selection, fact-checking, layout, and archiving. Leave me one editorial review. Rerun yesterday’s issue and check that nothing publishes twice. |
+| **You only have a rough idea.** “I want a newsletter that takes less work each morning.” | Connect story selection, fact-checking, layout, and archiving. Leave me one editorial review. Rerun yesterday’s issue and check that nothing publishes twice. |
 | **After dozens of turns, you’ve lost track of what’s done.** | Separate what we discussed, what we changed, and what we tested. Find the first claim that still needs evidence and verify it. |
 | **“Clear the cache again? I’ve even switched devices.”** | Compare the commit containing the fix with the one CI built and the version running in staging. Show the first mismatch and the evidence. Hold off on redeploying. |
 | **You want a fresh chat without explaining the project again.** | You’re taking over an offline notes app. We ruled out cloud search because the classroom has no internet. Keep the local index and find out why newly imported notes don’t show up in search. |
@@ -41,6 +41,28 @@ I used to reach for Ultra every time. Now I ask **what kind of work comes next?*
 - **Persistent mode** fits a fix with a clear finish line. Reproduce the issue, patch it, run regression tests, and repeat the original steps until the checks pass.
 
 The model that reviews your conversation can differ from the one that does the work. Astra on High might recommend Sol for a one-line configuration change. You choose the settings in the target chat. See [reasoning settings](https://learn.chatgpt.com/docs/models) and [Persistent mode](https://learn.chatgpt.com/docs/long-running-work).
+
+<a id="scenarios"></a>
+## Nine ways to use GPT-6.3 Astra
+
+I ranked these tasks by how often I do them and the time I spend checking results. **S** means try it first, **A** means use it regularly, and **B** means use it as needed. The settings are starting points for the task you give Codex.
+
+| Tier | Task and suggested approach | Setting |
+| :---: | --- | --- |
+| **S** | **Cross-repo debugging**<br>Have agents check code, deployments, and logs in parallel for the same request. | Ultra |
+| **S** | **Meeting assistant QA**<br>Compare speech with the screen recording. Mark early, repeated, or missed prompts. | High / Persistent |
+| **S** | **Voice and translation QA**<br>Listen for interruptions and mistranslations. Use those clips in regression tests. | High |
+| **S** | **Client bug fixes**<br>Reproduce a bug from a recording. Fix it and repeat the same steps on each platform. | Persistent |
+| **A** | **CI performance**<br>Keep the commit and environment fixed. Compare run times and failure rates by shard. | High / Max |
+| **A** | **Newsletters**<br>Verify sources and figures, edit headlines, and check the layout on a phone. | High |
+| **A** | **Demo videos**<br>Match the narration to the footage and flag shots to reshoot. | High |
+| **A** | **Project handoff**<br>Compare prior decisions with the current code. Flag outdated assumptions. | Medium |
+| **B** | **Document review**<br>Cross-check text, charts, and attachments. Flag conflicts and cite both sources. | High |
+
+**How do I choose between two settings?**
+
+- **Meeting assistant QA** — Use High to find prompts that fire too early. Choose Persistent to fix the code and replay recordings until duplicates disappear without introducing new misses.
+- **CI performance** — Start with High to compare runs. Try Max if you’ve isolated a slow shard but still can’t explain the slowdown.
 
 <a id="install"></a>
 ## Install on a Mac
