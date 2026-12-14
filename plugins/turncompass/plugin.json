@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "turncompass",
+  "version": "2.2.1-beta.2",
+  "description": "在 Codex 的长对话中找出重复尝试、遗漏和下一步，生成可编辑的 Prompt。",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "TurnCompass",
+        "shortDescription": "长对话卡住时，帮你写下一条指令。",
+        "longDescription": "在 Mac 版 Codex 侧栏中，按需选择会话，核对早期决策、已排除方案和还缺的证据。使用本机 Codex 调用模型，点击生成才分析。草稿由你发送。",
+        "developerName": "xhuandy666",
+        "category": "Productivity",
+        "brandColor": "#375CDE",
+        "logo": "./assets/logo.svg",
+        "composerIcon": "./assets/logo.svg"
+      }
+    }
+  },
+  "homepage": "https://github.com/xhuandy666/turncompass",
+  "repository": "https://github.com/xhuandy666/turncompass",
+  "author": {
+    "name": "xhuandy666"
+  }
+}

@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+*.log
+*.tmp
+*.zip
+*.pem
+*.key
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+/build/
+/test-panel.html
+/host.html
+/*.png

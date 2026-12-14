@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "model", "effort", "reason", "diagnosis", "steps", "checks", "prompt"],
+  "properties": {
+    "title": { "type": "string" },
+    "model": { "type": "string", "enum": ["GPT-6.3 Astra", "GPT-6.2 Sol"] },
+    "effort": {
+      "type": "string",
+      "enum": ["Light", "Medium", "High", "Extra High", "Max", "Ultra", "Persistent"]
+    },
+    "reason": { "type": "string" },
+    "diagnosis": { "type": "string" },
+    "steps": { "type": "array", "items": { "type": "string" } },
+    "checks": { "type": "array", "items": { "type": "string" } },
+    "prompt": { "type": "string" }
+  }
+}

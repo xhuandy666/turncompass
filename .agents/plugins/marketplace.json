@@ -1,0 +1,20 @@
+{
+  "name": "turncompass-plugins",
+  "interface": {
+    "displayName": "TurnCompass · Mac 内测"
+  },
+  "plugins": [
+    {
+      "name": "turncompass",
+      "source": {
+        "source": "local",
+        "path": "./plugins/turncompass"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

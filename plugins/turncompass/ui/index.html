@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TurnCompass</title><link rel="icon" href="../assets/logo.svg">
+<link rel="stylesheet" href="panel.css"></head>
+<body>
+<header>
+ <div class="brand"><span class="mark"><i data-i="compass"></i></span>TurnCompass</div>
+ <div class="toolbar">
+  <button id="new" class="square" title="新建分析" aria-label="新建分析"><i data-i="new"></i></button>
+  <button id="history" class="square" title="分析记录" aria-label="分析记录"><i data-i="history"></i></button>
+  <button id="settings" class="square" title="偏好设置" aria-label="偏好设置"><i data-i="settings"></i></button>
+ </div>
+</header>
+<div id="loading"><span class="spin"></span>连接 Codex…</div>
+<div id="bootError" hidden><h2>暂时无法连接</h2><p id="bootReason"></p><button id="retry" class="primary">重试</button></div>
+<main id="main" hidden>
+ <section id="form">
+  <div id="mode" class="segments" role="group" aria-label="分析方式">
+   <button id="plan" aria-pressed="true">任务规划</button><button id="review" aria-pressed="false">会话复盘</button>
+  </div>
+  <div class="context">
+    <button id="contextHead" class="contextHead grow" aria-haspopup="dialog">
+     <i data-i="chats"></i><span class="ctxWords"><strong id="ctxTitle">获取本会话</strong><span id="ctxInfo"></span></span><i data-i="right"></i>
+    </button>
+    <label class="switch" title="本次使用会话记录"><input type="checkbox" id="include" aria-label="本次使用会话记录"><span></span></label>
+  </div>
+  <div class="task">
+   <div class="row labelRow"><label id="goalLabel" for="goal" class="grow">想推进什么任务？</label><span id="nGoal" class="dim" hidden></span></div>
+   <textarea id="goal" rows="3" maxlength="5000" placeholder="描述目标和限制，或留空，根据会话生成下一步指令。"></textarea>
+  </div>
+  <div class="extra">
+    <div class="row labelRow">
+     <label for="supplement">补充材料</label><span class="dim grow">可选</span>
+     <button id="editExtra" class="square" title="展开编辑" aria-label="展开补充材料" hidden><i data-i="expand"></i></button>
+     <button id="attach" class="square actionIcon" aria-label="添加文档或项目摘要" title="添加文档或项目摘要" aria-haspopup="dialog"><i data-i="attach"></i></button>
+    </div>
+    <textarea id="supplement" rows="2" aria-label="补充材料（可选）" placeholder="粘贴内容或添加文档。比如「请结合这份新文档和之前的讨论，再看看方案。」" spellcheck="false"></textarea>
+    <input type="file" id="upload" accept=".md,.txt,.csv,.log,.json,.rst,.yaml,.yml" hidden>
+  </div>
+  <div class="choices">
+    <div class="pickRow"><label for="model">分析模型</label><select id="model" aria-label="分析模型"></select></div>
+    <div class="pickRow"><label for="level">推理档位</label><select id="level" aria-label="推理档位"></select></div>
+    <div class="pickRow"><label for="scope">执行范围</label><button id="scopeHelp" class="info" aria-label="了解执行范围" aria-expanded="false" aria-describedby="scopeTip"><i data-i="info"></i></button><select id="scope" aria-label="执行范围"><option>按需判断</option><option>只读分析</option><option>只给方案</option><option>本地实现</option></select></div>
+    <div class="pickRow"><label for="pref">推荐偏好</label><button id="prefHelp" class="info" aria-label="了解推荐偏好" aria-expanded="false" aria-describedby="prefTip"><i data-i="info"></i></button><select id="pref" aria-label="推荐偏好"><option>平衡</option><option>速度优先</option><option>质量优先</option></select></div>
+  </div>
+  <p id="costHint" class="hint" hidden></p>
+  <div id="contextWarning" class="warn" role="status" hidden></div>
+  <div class="bottom">
+   <button id="generate" class="primary full"><i data-i="spark"></i><span id="generateText">生成 Prompt</span><kbd>⌘ ↵</kbd></button>
+   <div class="privacy" id="privacyText">使用 Codex 额度，生成后由你发送</div>
+   <button id="backResult" class="link full" hidden>查看上次结果<i data-i="right"></i></button>
+  </div>
+ </section>
+ <section id="out">
+  <div id="empty"><div class="orb"><i data-i="compass"></i></div><h2>从一个目标开始</h2><p>选择会话或直接描述任务，在这里查看模型建议和可编辑的指令。</p><div id="keys"></div></div>
+  <div id="running" hidden><div class="spin"></div><h2 id="stage" aria-live="polite">正在分析任务</h2><p id="timer"></p><button id="stop" class="secondary">停止分析</button><p id="waitHint" class="hint"></p></div>
+  <div id="answer" hidden>
+   <div class="row resultBar">
+    <button id="backInput" class="link" hidden><i data-i="left"></i>返回</button><span class="grow" id="analysisLabel"></span>
+    <button id="star" class="square" title="收藏" aria-label="收藏"><i data-i="star"></i></button>
+   </div>
+   <div class="rec">
+    <div class="row"><span class="flag grow">建议执行配置</span><button class="link" id="details">步骤与验收<i data-i="right"></i></button></div>
+    <div class="modelRow"><strong id="recommended"></strong><b id="effort"></b></div>
+    <p id="reason"></p>
+   </div>
+   <div class="row promptTitle"><h2 class="grow">执行 Prompt</h2><button id="reset" class="square" title="恢复生成的原文" aria-label="恢复生成的原文" hidden><i data-i="rewind"></i></button><button id="expand" class="square" title="展开编辑" aria-label="展开编辑指令"><i data-i="expand"></i></button></div>
+   <textarea id="prompt" rows="12" maxlength="32000" spellcheck="false" aria-label="编辑生成的 Prompt"></textarea>
+   <div id="stale" class="warn" hidden>输入已更新，正在查看上次的结果。</div>
+   <div class="bottom">
+    <div class="row draftActions"><button class="primary grow" id="apply"><i data-i="insert"></i><span id="draftName">填入当前草稿</span></button><button id="copy" class="secondary" aria-label="复制 Prompt"><i data-i="copy"></i>复制</button></div>
+    <div class="row other"><span id="sendHint" class="grow">由你确认后发送</span><button class="link" id="freshDraft">新建草稿<i data-i="arrow"></i></button><button class="link" id="export">导出</button></div>
+   </div>
+  </div>
+ </section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="tooltip" role="tooltip" id="scopeTip" hidden>
+ <strong>下一位 Agent 做到哪一步？</strong>
+ <dl><dt>按需判断</dt><dd>根据你的目标决定。</dd><dt>只读分析</dt><dd>查清现状和原因，不改文件。</dd><dt>只给方案</dt><dd>列出做法和取舍，暂不实施。</dd><dt>本地实现</dt><dd>在本地完成并验证，发布另行确认。</dd></dl>
+</div>
+<div class="tooltip" role="tooltip" id="prefTip" hidden>
+ <strong>推荐执行模型时，更看重什么？</strong>
+ <dl><dt>平衡</dt><dd>按任务难度兼顾时间与质量。</dd><dt>速度优先</dt><dd>能满足需求时，倾向更快的配置。</dd><dt>质量优先</dt><dd>给复杂问题更多推理和检查时间。</dd></dl>
+ <p>不改变上方选定的分析模型和档位。</p>
+</div>
+<dialog id="dialog" aria-labelledby="dlgTitle"><div class="row modalHead"><h2 class="grow" id="dlgTitle"></h2><button id="dismiss" class="square" aria-label="关闭"><i data-i="close"></i></button></div><div id="content"></div><div id="actions" class="row"></div></dialog>
+<script src="bridge.js"></script><script src="panel.js"></script></body></html>
