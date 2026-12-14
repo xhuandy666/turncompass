@@ -1,17 +1,49 @@
 <p align="center"><img src="plugins/turncompass/assets/logo.svg" alt="" width="72"></p>
 <h1 align="center">TurnCompass</h1>
 <p align="center"><strong>Fifty turns into a Codex conversation, what should you ask next?</strong></p>
-<p align="center"><a href="README.md">简体中文</a> · macOS beta · Chinese interface</p>
+<p align="center"><a href="README.md">简体中文</a> · macOS beta · <a href="#install">Install</a> · <a href="PRIVACY.md">Privacy</a></p>
 
-TurnCompass is an independent sidebar plugin for local Codex conversations. It reviews the conversation you choose, identifies decisions and failed attempts, and drafts the next prompt. You can edit the draft before sending it.
+GPT-6.3 Astra can watch a screen recording, edit code, and run tests. I wondered how much of that I was actually using.
 
-For example, a test environment still shows the old page after you cleared the cache and switched devices. CI passed. TurnCompass can suggest comparing the commit that contains the fix, the commit that CI built, and the version actually running in the test environment.
+I asked Astra to look through my Codex conversations and find places where I could save time. One pattern stood out. When Codex said a bug was fixed, I’d spend the next few turns asking the same questions. Did the fix get merged? Is that build running in staging? Did anyone try it on a real device? I could have put all three checks in the first prompt.
 
-<p align="center"><img src="docs/walkthrough.png" alt="Two states of the panel showing a fictional deployment investigation and an editable prompt." width="740"></p>
+**Now I knew what I should have asked last time. What about the next project?**
 
+At the start, I’d have a rough idea and struggle to turn it into a useful request. Fifty turns later, I’d be back to typing “keep going.” And I’d pick Ultra almost by reflex.
+
+That’s why I built **TurnCompass**, a sidebar plugin for Codex. Give GPT-6.3 Astra a rough idea or a conversation in progress, and it can help with two decisions.
+
+- **What to ask next.** Get an editable prompt that carries forward your constraints, what you’ve already tried, and how to check the result.
+- **Which model and setting to use.** See when High is enough, when parallel work warrants Ultra, and when to try Persistent mode.
+
+## Four moments when I’d open the sidebar
+
+| Where you’re stuck | A prompt TurnCompass could draft |
+| --- | --- |
+| **You only have a rough idea.** “I want an AI newsletter that takes less work each morning.” | Connect story selection, fact-checking, layout, and archiving. Leave me one editorial review. Rerun yesterday’s issue and check that nothing publishes twice. |
+| **After dozens of turns, you’ve lost track of what’s done.** | Separate what we discussed, what we changed, and what we tested. Find the first claim that still needs evidence and verify it. |
+| **“Clear the cache again? I’ve even switched devices.”** | Compare the commit containing the fix with the one CI built and the version running in staging. Show the first mismatch and the evidence. Hold off on redeploying. |
+| **You want a fresh chat without explaining the project again.** | You’re taking over an offline notes app. We ruled out cloud search because the classroom has no internet. Keep the local index and find out why newly imported notes don’t show up in search. |
+
+In the cache example, your teammate confirms that CI passed. **Did that build actually reach staging?** Add the update in the sidebar, then review the suggested prompt in your draft before sending it.
+
+<p align="center"><img src="docs/walkthrough.png" alt="The conversation review panel turns a staging issue into an editable prompt to compare versions." width="760"></p>
+<p align="center"><sub>Illustrative example in the test interface. All conversation data is fictional.</sub></p>
+
+## One bug, three ways to work
+
+I used to reach for Ultra every time. Now I ask **what kind of work comes next?**
+
+- **High** works well for tracing one sequence of events. Match a screen recording to the logs and test each explanation.
+- **Ultra** fits independent investigations. Have separate agents check caching, build artifacts, and deployment records in parallel, then compare findings.
+- **Persistent mode** fits a fix with a clear finish line. Reproduce the issue, patch it, run regression tests, and repeat the original steps until the checks pass.
+
+The model that reviews your conversation can differ from the one that does the work. Astra on High might recommend Sol for a one-line configuration change. You choose the settings in the target chat. See [reasoning settings](https://learn.chatgpt.com/docs/models) and [Persistent mode](https://learn.chatgpt.com/docs/long-running-work).
+
+<a id="install"></a>
 ## Install on a Mac
 
-Use a recent ChatGPT desktop app with local Codex sessions and permission to install local plugins. Sign in to Codex with your own account. The local server needs a compatible Codex CLI and a recent Node.js runtime. The launcher checks for the desktop app's bundled runtime first.
+Use a recent ChatGPT desktop app with local Codex sessions and permission to install local plugins. Sign in to Codex with your own account. The plugin interface is in Chinese. The local server needs a compatible Codex CLI and a recent Node.js runtime. The launcher checks for the desktop app's bundled runtime first.
 
 Review the [manifest](plugins/turncompass/plugin.json) and [entrypoint](plugins/turncompass/run.sh), then run the following commands.
 
@@ -27,7 +59,7 @@ If your shell cannot find Codex, [download the ZIP](https://github.com/xhuandy66
 ## Try it
 
 1. Select **会话复盘** to review a conversation or **任务规划** to plan a new task.
-2. Choose **获取本会话** to preview the current thread, or paste a short example into **补充材料** without loading a thread.
+2. Choose **获取本会话** to preview the current thread, or paste this example into **补充材料** without loading a thread. “Staging still shows the old page. I cleared the cache and tried another device. The agent suggested clearing the cache again. CI passed, but nobody checked which build is deployed.”
 3. Choose a model and reasoning effort for the analysis. Ask for the next diagnostic step. Click the blue action button.
 4. Edit the result. **填入当前草稿** appends it to the current draft. You choose whether to send it. Use **复制** to copy the prompt if the host lacks draft support.
 
