@@ -61,7 +61,7 @@ If your shell cannot find Codex, [download the ZIP](https://github.com/xhuandy66
 1. Select **会话复盘** to review a conversation or **任务规划** to plan a new task.
 2. Choose **获取本会话** to preview the current thread, or paste this example into **补充材料** without loading a thread. “Staging still shows the old page. I cleared the cache and tried another device. The agent suggested clearing the cache again. CI passed, but nobody checked which build is deployed.”
 3. Choose a model and reasoning effort for the analysis. Ask for the next diagnostic step. Click the blue action button.
-4. Edit the result. **填入当前草稿** appends it to the current draft. You choose whether to send it. Use **复制** to copy the prompt if the host lacks draft support.
+4. Edit the result. Press <kbd>Tab</kbd> in the panel’s **执行 Prompt** field or click **填入当前草稿** to append the suggestion to your draft. Press <kbd>Esc</kbd> to skip insertion and navigate with Tab. You decide when to send. Use **复制** to copy the prompt if the host lacks draft support.
 
 ## Data, usage and removal
 

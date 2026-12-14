@@ -147,7 +147,7 @@ export function query(requests, onResult) {
     });
     send(
       'initialize',
-      { clientInfo: { name: 'turncompass', title: 'TurnCompass', version: '2.2.1-beta.2' } },
+      { clientInfo: { name: 'turncompass', title: 'TurnCompass', version: '2.2.1-beta.3' } },
       1,
     );
   });

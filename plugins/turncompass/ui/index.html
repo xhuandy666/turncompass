@@ -66,11 +66,11 @@
     <p id="reason"></p>
    </div>
    <div class="row promptTitle"><h2 class="grow">执行 Prompt</h2><button id="reset" class="square" title="恢复生成的原文" aria-label="恢复生成的原文" hidden><i data-i="rewind"></i></button><button id="expand" class="square" title="展开编辑" aria-label="展开编辑指令"><i data-i="expand"></i></button></div>
-   <textarea id="prompt" rows="12" maxlength="32000" spellcheck="false" aria-label="编辑生成的 Prompt"></textarea>
+   <textarea id="prompt" rows="12" maxlength="32000" spellcheck="false" aria-label="编辑生成的 Prompt" aria-describedby="sendHint"></textarea>
    <div id="stale" class="warn" hidden>输入已更新，正在查看上次的结果。</div>
    <div class="bottom">
-    <div class="row draftActions"><button class="primary grow" id="apply"><i data-i="insert"></i><span id="draftName">填入当前草稿</span></button><button id="copy" class="secondary" aria-label="复制 Prompt"><i data-i="copy"></i>复制</button></div>
-    <div class="row other"><span id="sendHint" class="grow">由你确认后发送</span><button class="link" id="freshDraft">新建草稿<i data-i="arrow"></i></button><button class="link" id="export">导出</button></div>
+    <div class="row draftActions"><button class="primary grow" id="apply"><i data-i="insert"></i><span id="draftName">填入当前草稿</span><kbd id="tabKey" aria-hidden="true" hidden>Tab</kbd></button><button id="copy" class="secondary" aria-label="复制 Prompt"><i data-i="copy"></i>复制</button></div>
+    <div class="row other"><span id="sendHint" class="grow" role="status">由你确认后发送</span><button class="link" id="freshDraft">新建草稿<i data-i="arrow"></i></button><button class="link" id="export">导出</button></div>
    </div>
   </div>
  </section>

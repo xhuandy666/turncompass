@@ -66,7 +66,7 @@ const TurnCompassBridge = (() => {
     const hello = await rpc(
       'ui/initialize',
       {
-        appInfo: { name: 'turncompass', version: '2.2.1-beta.2' },
+        appInfo: { name: 'turncompass', version: '2.2.1-beta.3' },
         appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
         protocolVersion: '2026-01-26',
       },

@@ -681,6 +681,18 @@ select {
 #apply {
   min-height: 43px;
 }
+#tabKey {
+  padding: 1px 6px;
+  margin-left: 3px;
+  border-radius: 5px;
+  border: 1px solid #ffffff85;
+  font: 550 12px/1.4 -apple-system, system-ui, sans-serif;
+  background: #ffffff18;
+}
+#apply[data-filled="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
 #copy {
   min-height: 43px;
   background: var(--paper);

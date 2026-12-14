@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "turncompass",
-  "version": "2.2.1-beta.2",
+  "version": "2.2.1-beta.3",
   "description": "在 Codex 的长对话中找出重复尝试、遗漏和下一步，生成可编辑的 Prompt。",
   "extensions": {
     "com.openai": {

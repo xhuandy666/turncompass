@@ -78,6 +78,8 @@ let loadingContext = false,
   saveTimer,
   request = 0,
   lastSent = '',
+  filledWithTab = false,
+  skipTab = false,
   lastInput = '',
   storing = false,
   alreadyInit = false,
@@ -561,16 +563,47 @@ function render() {
   $('copy').disabled = $('export').disabled = !txt.trim();
   $('reset').hidden = txt === record.result.prompt;
   $('star').setAttribute('aria-pressed', String(!!record.favorite));
+  const filled = !!txt && lastSent === txt;
+  $('apply').dataset.filled = String(filled);
+  if (filled) $('apply').title = '已填入。再次追加前会先确认。';
   $('draftName').textContent = desktop
     ? '带到 Codex 新草稿'
-    : lastSent === txt
-      ? '已填入 · 再次追加'
+    : filled
+      ? '已填入当前草稿'
       : '填入当前草稿';
+  updateShortcut();
+}
+// A plain Tab can accept the focused suggestion once. No host-level key listener.
+function canAccept() {
+  return (
+    !desktop &&
+    record &&
+    !job &&
+    !storing &&
+    !question.open &&
+    document.activeElement === $('prompt') &&
+    !$('answer').hidden &&
+    !$('apply').disabled &&
+    $('stale').hidden &&
+    !skipTab &&
+    $('prompt').value !== lastSent &&
+    TurnCompassBridge.supportsDraft()
+  );
+}
+function updateShortcut() {
+  const ready = canAccept();
+  $('tabKey').hidden = !ready;
+  if (ready) $('apply').setAttribute('aria-keyshortcuts', 'Tab');
+  else $('apply').removeAttribute('aria-keyshortcuts');
   $('sendHint').textContent = desktop
     ? '新建会话，不自动发送'
-    : TurnCompassBridge.supportsDraft()
-      ? '追加到草稿，不自动发送'
-      : '请手动复制后粘贴';
+    : !TurnCompassBridge.supportsDraft()
+      ? '请手动复制后粘贴'
+      : filledWithTab && lastSent && lastSent === $('prompt').value
+        ? '已按 Tab 填入，未发送'
+        : ready
+          ? 'Tab 填入 · Esc 跳过'
+          : '追加到草稿，不自动发送';
 }
 $('backInput').onclick = () => show('input');
 $('backResult').onclick = () => show('output');
@@ -797,6 +830,8 @@ function describe(r) {
   $('prompt').value = r.edited ?? o.prompt;
   $('prompt').scrollTop = 0;
   lastSent = '';
+  filledWithTab = false;
+  skipTab = false;
   lastInput = JSON.stringify(scope());
   goalTouched = false;
   modified = false;
@@ -867,6 +902,11 @@ function finishJob(status) {
   }
   record = { ...status.record, saved: prefs.save && !status.warning };
   describe(record);
+  // Never steal focus from someone who went back to the chat while waiting.
+  if (!desktop && document.hasFocus() && !question.open && TurnCompassBridge.supportsDraft()) {
+    $('prompt').focus({ preventScroll: true });
+    $('prompt').setSelectionRange(0, 0);
+  }
   if (status.warning) toast(status.warning);
 }
 function track(j) {
@@ -1004,7 +1044,7 @@ function executeWithChecks(action, repeat = false) {
     confirmBox('再次追加？', '同一条指令已填入过，重复追加会保留两份内容。', '再次追加', action);
   else action();
 }
-async function draft(target) {
+async function draft(target, fromTab = false) {
   const text = $('prompt').value;
   if (storing) return;
   storing = true;
@@ -1012,7 +1052,10 @@ async function draft(target) {
   $('freshDraft').disabled = true;
   try {
     await TurnCompassBridge.draft(text, target);
-    if (target === 'active') lastSent = text;
+    if (target === 'active') {
+      lastSent = text;
+      filledWithTab = fromTab;
+    }
     toast(target === 'active' ? '已填入当前草稿，未发送。' : '已请求打开新草稿，未发送。');
   } catch (e) {
     toast(e);
@@ -1023,6 +1066,35 @@ async function draft(target) {
   }
 }
 $('apply').onclick = () => executeWithChecks(() => draft(desktop ? 'new' : 'active'), true);
+$('prompt').addEventListener('focus', () => {
+  skipTab = false;
+  updateShortcut();
+});
+$('prompt').addEventListener('blur', updateShortcut);
+$('prompt').addEventListener('keydown', (e) => {
+  if (
+    e.defaultPrevented ||
+    e.isComposing ||
+    e.keyCode === 229 ||
+    e.shiftKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    e.repeat ||
+    !canAccept()
+  )
+    return;
+  if (e.key === 'Escape') {
+    skipTab = true;
+    updateShortcut();
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+  e.stopPropagation();
+  skipTab = true;
+  executeWithChecks(() => draft('active', true), true);
+});
 $('freshDraft').onclick = () => executeWithChecks(() => draft('new'));
 $('copy').onclick = () =>
   executeWithChecks(async () => {
