@@ -25,10 +25,12 @@ That’s why I built **TurnCompass**, a sidebar plugin for Codex. Give GPT-6.3 A
 | **“Clear the cache again? I’ve even switched devices.”** | Compare the commit containing the fix with the one CI built and the version running in staging. Show the first mismatch and the evidence. Hold off on redeploying. |
 | **You want a fresh chat without explaining the project again.** | You’re taking over an offline notes app. We ruled out cloud search because the classroom has no internet. Keep the local index and find out why newly imported notes don’t show up in search. |
 
-In the cache example, your teammate confirms that CI passed. **Did that build actually reach staging?** Add the update in the sidebar, then review the suggested prompt in your draft before sending it.
+**The origin consistently returns v1.8, but the staging domain alternates between v1.7 and v1.8.** Is the CDN serving a stale response, or are some requests reaching an older instance?
 
-<p align="center"><img src="docs/walkthrough.png" alt="The conversation review panel turns a staging issue into an editable prompt to compare versions." width="760"></p>
-<p align="center"><sub>Illustrative example in the test interface. All conversation data is fictional.</sub></p>
+On the left, Codex explains how to tell the two causes apart. On the right, TurnCompass turns those checks into a prompt. Press <kbd>Tab</kbd> in the panel’s **执行 Prompt** field to append it to the draft on the left. You decide when to send.
+
+<p align="center"><img src="docs/walkthrough.png" alt="Codex desktop with TurnCompass open. The draft on the left matches the read-only investigation prompt on the right, which asks for cache and origin evidence by request ID." width="1512"></p>
+<p align="center"><sub>Actual desktop screenshot with a sample conversation. Personal history and account details are redacted. Click to enlarge.</sub></p>
 
 ## One bug, three ways to work
 
