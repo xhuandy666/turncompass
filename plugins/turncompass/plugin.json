@@ -1,14 +1,15 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "turncompass",
-  "version": "2.2.1-beta.3",
-  "description": "在 Codex 的长对话中找出重复尝试、遗漏和下一步，生成可编辑的 Prompt。",
+  "version": "3.0.0-beta.1",
+  "description": "在 Codex 侧栏把想法或会话整理成下一条提示词，还可让独立模型复核结果并跟进。",
   "extensions": {
     "com.openai": {
+      "hooks": "./hooks/hooks.json",
       "interface": {
         "displayName": "TurnCompass",
-        "shortDescription": "长对话卡住时，帮你写下一条指令。",
-        "longDescription": "在 Mac 版 Codex 侧栏中，按需选择会话，核对早期决策、已排除方案和还缺的证据。使用本机 Codex 调用模型，点击生成才分析。草稿由你发送。",
+        "shortDescription": "从一个想法或一段对话，写好下一条提示词。",
+        "longDescription": "输入目标，或载入会话让模型复盘进展、生成下一步并推荐执行档位。需要跟进时可单独开启自动监督。独立模型只复核本会话下一条任务，最多接续三次。使用你的 Codex 额度。",
         "developerName": "xhuandy666",
         "category": "Productivity",
         "brandColor": "#375CDE",

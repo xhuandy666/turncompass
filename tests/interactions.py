@@ -25,6 +25,11 @@ with sync_playwright() as p:
         assert not F('#limit').count()
         expect(F('#supplement')).to_have_attribute('placeholder',__import__('re').compile('.*文档.*'))
         assert f.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        expect(F('#mode button')).to_have_count(2)
+        expect(F('#form textarea:visible')).to_have_count(1)
+        expect(F('#optionsSummary')).to_contain_text('Astra')
+        expect(F('#generateText')).to_have_text('生成下一步')
+        F('#analysisOptions summary').click()
         for name in ['scope','pref']:
             trigger=F('#'+name+'Help');tip=F('#'+name+'Tip')
             if touch:trigger.tap()
@@ -46,6 +51,10 @@ with sync_playwright() as p:
             F('#goalLabel').click();expect(F('#prefTip')).to_be_hidden()
         F('#scope').select_option(label='只给方案')
         F('#pref').select_option(label='质量优先')
+        F('#analysisOptions summary').click()
+        expect(F('#optionsSummary')).to_contain_text('只给方案')
+        expect(F('#optionsSummary')).to_contain_text('质量优先')
+        F('#materials summary').click()
         F('#supplement').fill('请保留我新增的要求。')
         F('#editExtra').click()
         F('dialog textarea').fill('请保留我新增的要求。第二句内容。')
@@ -64,13 +73,14 @@ with sync_playwright() as p:
         f.get_by_text('刷新',exact=True).click()
         expect(F('#supplement')).to_have_value(before)
         expect(F('#generate')).to_be_enabled()
-        F('#review').click()
+        F('#compose').click()
         expect(F('#supplement')).to_have_value(before)
         F('#generate').click()
         expect(F('#prompt')).to_be_visible()
         value=page.evaluate("window.started")
-        assert value['snapshot']=='snapshot2' and value['supplement']==before and value['scope']=='只给方案' and value['preference']=='质量优先'
-        assert value['mode']=='会话复盘'
+        assert page.evaluate('window.loads') >= 3
+        assert value['snapshot']=='snapshot'+str(page.evaluate('window.loads')) and value['supplement']==before and value['scope']=='只给方案' and value['preference']=='质量优先'
+        assert 'mode' not in value and not value['goal']
         F('#apply').click();expect(F('#draftName')).to_contain_text('已填入')
         assert not errors,errors
         print('PASS',w,h,theme,'touch' if touch else 'hover+keyboard','reload, file, mode, scope, preferences, draft',flush=True)

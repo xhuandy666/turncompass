@@ -14,3 +14,6 @@ __pycache__/
 /test-panel.html
 /host.html
 /*.png
+
+# Screenshots from private local trial builds
+/docs/local/

@@ -1,9 +1,10 @@
 import { Sessions } from './snapshots.mjs';
+import { Pilot, pilotReads, pilotWrites, view as pilotView } from './pilot.mjs';
+import { dataDir as root } from './pilot-store.mjs';
 // Shared by the desktop client and the thread entrypoint. Only the host may set the
 // binding. Conversation texts do not travel to the model until start().
 import { boundProject } from './project.mjs';
 import { randomUUID, createHash } from 'node:crypto';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync, existsSync, readFileSync, renameSync } from 'node:fs';
 import {
@@ -17,7 +18,6 @@ import {
   prefs,
   effortNames,
 } from './codex.mjs';
-const root = join(homedir(), 'Library', 'Application Support', 'TurnCompass');
 const digest = (s) => createHash('sha256').update(s).digest('hex');
 const defaults = { save: false, auto: false, model: 'gpt-6.3-astra', level: 'medium', preference: '平衡' };
 function read(f, fallback) {
@@ -34,6 +34,8 @@ function write(f, obj) {
   renameSync(temp, f);
 }
 export const commands = [
+  ...pilotReads,
+  ...pilotWrites,
   'init',
   'models',
   'current',
@@ -61,7 +63,9 @@ export class Service {
     source = thread,
     enumerate = list,
     catalog = models,
+    pilot = new Pilot({ root: dataRoot, catalog }),
   } = {}) {
+    this.pilot = pilot;
     this.desktop = desktop;
     this.dataRoot = dataRoot;
     this.dir = join(dataRoot, 'settings-and-history');
@@ -149,6 +153,9 @@ export class Service {
     const fields = prepare({ ...x, context: snapshot ? snapshot.pages.join('') : x.context }),
       { model, level } = x;
     const { context, ...publicInput } = fields;
+    // Keep blank goals blank in saved forms. The next run should use the
+    // materials that are actually selected then, not an old fallback prompt.
+    if (!String(x.goal ?? '').trim()) publicInput.goal = '';
     if (snapshot) publicInput.conversation = snapshot.meta;
     const catalog = await this.catalog();
     if (!catalog.some((m) => m.id === model && m.levels.includes(level)))
@@ -200,12 +207,15 @@ export class Service {
   async handle(meta, op, data = {}) {
     const { tid, key } = this.identity(meta);
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('参数格式不正确。');
+    if (pilotReads.includes(op) || pilotWrites.includes(op))
+      return this.pilot.command(tid, op, data);
     switch (op) {
       case 'init': {
         const settings = this.settings();
         const job = [...this.jobs.values()].find((j) => j.key === key && j.status === 'running');
         return {
           threadId: tid,
+          pilot: tid ? pilotView(this.pilot.store.read(tid)) : null,
           settings,
           job: job ? { ...this.view(job), input: job.input } : null,
           levels: effortNames,
@@ -215,9 +225,17 @@ export class Service {
         return { models: await this.catalog() };
       case 'clean':
         return { goal: scrub(data.goal).trim(), supplement: scrub(data.supplement).trim() };
-      case 'current':
+      case 'current': {
         if (!tid) throw new Error('客户端未提供当前会话编号。请手动选取或粘贴。');
-        return this.snaps.put(key, await this.source(tid));
+        try {
+          return this.snaps.put(key, await this.source(tid));
+        } catch (e) {
+          // The sidebar can open before the host has persisted its first turn.
+          // Never invent a snapshot, or substitute another thread, while waiting.
+          if (e.code === 'THREAD_NOT_READY') return { id: tid, waiting: true };
+          throw e;
+        }
+      }
       case 'preview':
         return this.snaps.page(key, data.snapshot, data.index);
       case 'revise':

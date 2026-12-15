@@ -3,17 +3,19 @@ import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Service, commands } from './service.mjs';
+import { pilotWrites } from './pilot.mjs';
+const controls = ['start', 'cancel', 'revise', 'clear', 'edit', 'preferences', ...pilotWrites];
 import { shutdown } from './codex.mjs';
 const desktop = process.argv[2] === '--desktop';
 const service = new Service({ desktop });
-const uri = 'ui://turncompass/thread-beta3.html';
+const uri = 'ui://turncompass/turncompass-3-beta1.html';
 const mimeType = 'text/html;profile=mcp-app';
 const read = (file) => readFileSync(join(import.meta.dirname, file), 'utf8');
 const icon = {
   src: 'data:image/svg+xml;base64,' + Buffer.from(read('assets/logo.svg')).toString('base64'),
   mimeType: 'image/svg+xml',
 };
-const app = { name: 'turncompass', title: 'TurnCompass', version: '2.2.1-beta.3', icons: [icon] };
+const app = { name: 'turncompass', title: 'TurnCompass', version: '3.0.0-beta.1', icons: [icon] };
 const toolMeta = {
   ui: { resourceUri: uri, visibility: ['model', 'app'] },
   'openai/ui': { entrypoints: [{ type: 'thread' }] },
@@ -24,7 +26,7 @@ const tools = [
     name: 'panel',
     title: 'TurnCompass',
     icons: [icon],
-    description: '在会话侧栏打开 TurnCompass。只在用户要求打开这个面板时使用。',
+    description: '在本地会话侧栏打开 TurnCompass。只在用户要求打开此面板时使用，不开启监督。',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: {
       title: 'TurnCompass',
@@ -44,7 +46,7 @@ const tools = [
         op: {
           type: 'string',
           enum: commands.filter(
-            (x) => !['start', 'cancel', 'revise', 'clear', 'edit', 'preferences'].includes(x),
+            (x) => !controls.includes(x),
           ),
         },
         data: { type: 'object' },
@@ -58,11 +60,11 @@ const tools = [
   {
     name: 'turncompass_control',
     title: 'TurnCompass · 操作',
-    description: '用户在面板中确认分析、取消、调整偏好或修改本机记录。',
+    description: '用户在面板中确认分析、控制监督、调整偏好或修改本机记录。',
     inputSchema: {
       type: 'object',
       properties: {
-        op: { type: 'string', enum: ['start', 'cancel', 'revise', 'clear', 'edit', 'preferences'] },
+        op: { type: 'string', enum: controls },
         data: { type: 'object' },
       },
       required: ['op'],
@@ -80,7 +82,7 @@ function page() {
       () => '<style>' + read('ui/panel.css') + '</style>',
     )
     .replace(
-      /<script src="(bridge|panel)\.js"><\/script>/g,
+      /<script src="(bridge|pilot|panel)\.js"><\/script>/g,
       (_, f) => '<script>' + read('ui/' + f + '.js') + '</script>',
     );
   return {

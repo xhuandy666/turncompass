@@ -1,6 +1,6 @@
 <p align="center"><img src="plugins/turncompass/assets/logo.svg" alt="" width="72"></p>
 
-<h1 align="center">TurnCompass · 对话罗盘</h1>
+<h1 align="center">TurnCompass 3 · 对话罗盘</h1>
 <p align="center"><strong>和 Codex 聊了 50 轮，下一句该问什么？</strong></p>
 <p align="center">macOS 内测 · <a href="#install">安装</a> · <a href="README.en.md">English</a> · <a href="PRIVACY.md">隐私</a> · <a href="https://github.com/xhuandy666/turncompass/issues">反馈</a></p>
 
@@ -16,10 +16,14 @@ GPT-6.3 Astra 能看录屏、改代码、跑测试。我很好奇，这么强的
 
 新项目卡在第一句，老项目只会说「继续推进吧」。选档位时，我又习惯性地开 Ultra。
 
-所以我做了 **TurnCompass**。在 Codex 侧栏写下想法，或选一段对话，GPT-6.3 Astra 就能帮你做两件事。
+所以我做了 **TurnCompass**。在 Codex 右侧打开「写提示词」，有想法就直接写，卡住了就点「获取本会话」，留空生成下一步。
 
 - **写好下一条 Prompt**，带上已经定下的要求、试过的办法和这次要验证的结果。
 - **推荐执行模型和档位**，解释什么时候 High 就够了，什么时候值得用 Ultra 或 Persistent。
+- **按需跟进结果**。开启「自动监督」后，另一个模型会核对下一条任务的结果，发现遗漏时可以自动要求 Codex 补做。默认关闭，最多接续 3 次。
+
+<p align="center"><img src="docs/screenshots/start.png" width="43%" alt="新任务，在写提示词中描述离线笔记应用"> <img src="docs/screenshots/next.png" width="43%" alt="已有会话，留空生成下一步"></p>
+<p align="center"><sub>同一个输入框，左边从一个想法开始，右边根据已有会话继续。新版面板使用示例数据。</sub></p>
 
 ## 把一句想法变成能直接发的指令
 
@@ -35,7 +39,7 @@ GPT-6.3 Astra 能看录屏、改代码、跑测试。我很好奇，这么强的
 左侧 Codex 给出了判断依据，右侧 TurnCompass 把它们写成一条能直接用的排查指令。焦点在右侧「执行 Prompt」框内时，按 <kbd>Tab</kbd> 就能把建议填入左侧草稿，确认后再发。
 
 <p align="center"><img src="docs/walkthrough.png" alt="Codex 与 TurnCompass 实际同屏截图。左侧输入框已填入右侧生成的只读排查指令，要求按请求 ID 对照缓存状态、节点和回源实例。" width="1512"></p>
-<p align="center"><sub>Codex 桌面版实拍 · 演示数据 · 个人会话与账号已打码 · 点击查看原图</sub></p>
+<p align="center"><sub>Codex 桌面版实拍（2.x） · 演示数据 · 个人会话与账号已打码 · 点击查看原图</sub></p>
 
 ## 同一个 Bug，也不必一路开 Ultra
 
@@ -74,9 +78,11 @@ GPT-6.3 Astra 能看录屏、改代码、跑测试。我很好奇，这么强的
 
 需要 Mac、支持本地插件的 ChatGPT 桌面版，以及已登录且有可用额度的 Codex。插件用于本地会话，界面为中文。初次使用默认关闭自动载入会话和自动保存分析记录。
 
+使用过 2.x 的用户可以直接[更新原插件](#upgrade)，无需添加新的插件来源。普通提示词功能不需要启用钩子。
+
 **让 Codex 安装**　把下面这段话复制到一个本地 Codex 会话。
 
-> 请检查 https://github.com/xhuandy666/turncompass 的插件清单和启动脚本。如果环境兼容，使用 Codex CLI 添加这个 GitHub 插件来源并安装 turncompass@turncompass-plugins，验证已启用。不要修改我的项目或上传任何材料。如果检测到另一个来源的同名插件，请先停下来说明。
+> 请检查 https://github.com/xhuandy666/turncompass 的插件清单和启动脚本。如果环境兼容，使用 Codex CLI 添加这个 GitHub 插件来源并安装 turncompass@turncompass-plugins，验证已启用。不要修改我的项目或上传任何材料。请保留现有设置，不要替我信任钩子。如果检测到另一个来源的同名插件，请先停下来说明。
 
 **使用终端**　在检查 [插件清单](plugins/turncompass/plugin.json) 和 [本地服务](plugins/turncompass/mcp.json) 后执行两条命令。
 
@@ -98,17 +104,21 @@ codex plugin add turncompass@turncompass-plugins
 
 ## 第一次试用
 
-1. **选择模式。** 用「任务规划」拆解新需求，或用「会话复盘」检查旧对话里有没有重复尝试、被忽略的决定和未经验证的结论。
-2. **核对材料。** 点击「获取本会话」预览可用的完整问答。也可以先在「补充材料」中粘贴这段示例：「测试环境还是旧页面。我清过缓存，也换过设备，助手又建议清缓存。CI 已通过，但没人核对过部署版本。」
-3. **生成指令。** 输入「不要重复已经试过的操作，给我下一条最能验证原因的指令」，选「只读分析」，点击生成。
-4. **决定如何执行。** 查看建议的模型、推理档位和验收步骤。在右侧「执行 Prompt」框内按 <kbd>Tab</kbd>，或点击「填入当前草稿」，即可把建议追加到输入框。按 <kbd>Esc</kbd> 跳过填入、恢复 Tab 导航。插件不会自动发送或切换模型。若客户端不支持草稿接口，可直接复制。
+1. **写提示词**　新任务直接写下目标。已有对话就点「获取本会话」，留空点「生成下一步」，模型会复盘已尝试的方案、遗漏和未验证的结论。也可以写下具体卡点，模型会优先处理它。
+2. **按需补充**　展开「补充材料」粘贴新信息或添加文档。展开「分析设置」调整模型、推理档位、执行范围和推荐偏好。
+3. **先看草稿**　生成后可直接编辑，把焦点放在「执行 Prompt」内按 <kbd>Tab</kbd>，或点「填入当前草稿」。确认后由你发送。<kbd>Esc</kbd> 可跳过快捷填入。
+4. **可选的自动监督**　想让第二个模型跟进时，点「让监督模型跟进这条任务」，或在「自动监督」里选择「试用示例」。先在 Codex 设置 → Hooks 审核本插件的 UserPromptSubmit、Stop、Interrupt。只在你主动开启后跟进本会话下一条任务。[查看示例、限制和接管方式](docs/TRY-3.md)
+
+获取本会话后，预览和生成前会重新读取最新问答。未完成的末轮会提示确认。手动编辑的副本、已停用的内容和另选的会话不会被自动替换。
 
 ## 用量与隐私
 
-- 点击生成才会通过你的 Codex CLI 把本次启用的内容交给模型处理，使用你的额度。长会话可能需要多次调用。
-- 插件不需要把密码、密钥或聊天记录交给作者。使用涉及团队或客户的材料前，请确认你有权交给模型处理。
-- 手动收藏或启用保存后，结果和补充材料会以明文留在当前用户的 Mac 上。[查看数据范围和清理办法](PRIVACY.md)
+- 「写提示词」在点击生成后把启用的问答、目标和补充材料交给模型。长会话可能需要多次调用。
+- 「自动监督」使用额外的 Codex 额度。复核模型会收到任务、验收要求、当前回复和有限的工具摘要。选择「只给建议」可先看建议再决定是否发送。选择「自动接续」会让 Codex 在当前任务中直接继续。
+- 开启监督后，关闭侧栏不会取消任务。可以在面板停止监督，若要中断已开始的工作，请同时在 Codex 中停止执行。
+- 手动收藏、已启用的历史和监督记录会以明文保存在本机。请先核对敏感内容及材料使用权限。[查看数据范围和清理办法](PRIVACY.md)
 
+<a id="upgrade"></a>
 ## 更新与卸载
 
 GitHub 来源可用以下命令刷新目录并安装当前版本。
@@ -117,6 +127,8 @@ GitHub 来源可用以下命令刷新目录并安装当前版本。
 codex plugin marketplace upgrade turncompass-plugins
 codex plugin add turncompass@turncompass-plugins
 ```
+
+更新后请新开本地会话使用新版面板。若要使用自动监督，先核对最新版钩子。
 
 要卸载 GitHub 来源的插件和专用目录，请执行以下命令。
 

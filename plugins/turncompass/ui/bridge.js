@@ -3,7 +3,8 @@
 const TurnCompassBridge = (() => {
   const desktop = !!window.webkit?.messageHandlers?.native && location.protocol === 'file:';
   const native = (op, data = {}) => window.webkit.messageHandlers.native.postMessage({ op, ...data });
-  const writing = new Set(['start', 'cancel', 'revise', 'clear', 'edit', 'preferences']);
+  const writing = new Set(['start', 'cancel', 'revise', 'clear', 'edit', 'preferences',
+    'pilotArm', 'pilotStop', 'pilotClear']);
   let seq = 0,
     caps = {},
     origin = null;
@@ -66,7 +67,7 @@ const TurnCompassBridge = (() => {
     const hello = await rpc(
       'ui/initialize',
       {
-        appInfo: { name: 'turncompass', version: '2.2.1-beta.3' },
+        appInfo: { name: 'turncompass', version: '3.0.0-beta.1' },
         appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
         protocolVersion: '2026-01-26',
       },

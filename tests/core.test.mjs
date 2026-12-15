@@ -165,8 +165,40 @@ test('no fallback to rules when model is unavailable or analysis fails', async (
   assert.equal(row.status, 'failed');
   assert.equal(row.message, 'offline');
   assert(!row.record);
-  assert.throws(() => prepare({ ...input, goal: '' }));
+  assert.throws(() => prepare({ ...input, goal: ' ', context: '', supplement: '' }));
   assert.throws(() => checkResult({ ...result, effort: 'Persistent' }));
+});
+test('one composer supports new tasks, conversations, and materials without a mode switch', () => {
+  const { mode, ...request } = input;
+  const fresh = prepare({ ...request, context: '' });
+  assert.equal(fresh.goal, request.goal);
+  assert.equal(fresh.context, '');
+  assert.ok(!Object.hasOwn(fresh, 'mode'));
+  const review = prepare({ ...request, goal: '  ', supplement: '新记录' });
+  assert.match(review.goal, /复盘/);
+  assert.equal(review.context, request.context);
+  assert.equal(review.supplement, '新记录');
+  const doc = prepare({ ...request, goal: '', context: '', supplement: '只有一份文档' });
+  assert.match(doc.goal, /补充材料/);
+  assert.doesNotMatch(doc.goal, /复盘这段会话/);
+  for (const previous of [mode, '会话复盘']) {
+    const restored = prepare({ ...request, mode: previous });
+    assert.equal(restored.goal, request.goal);
+    assert.equal(restored.context, request.context);
+    assert.ok(!Object.hasOwn(restored, 'mode'));
+  }
+});
+test('a generated fallback is not persisted as a goal typed by the user', async t => {
+  const received = [];
+  const service = build(t, { runner: async x => { received.push(x); return result; } });
+  const {snapshot} = await service.handle(A, 'current');
+  const job = await service.handle(A, 'start', {...input, context:'', goal:'', snapshot});
+  await tick();
+  const {record} = await service.handle(A, 'poll', {id:job.id});
+  assert.equal(record.input.goal, '');
+  assert.equal(record.input.conversation.snapshot, snapshot);
+  assert.match(received[0].goal, /复盘/);
+  assert.equal(received[0].context, '历史资料');
 });
 test('turn off autosave, keep explicit favorites and model preferences', async (t) => {
   const s = build(t);

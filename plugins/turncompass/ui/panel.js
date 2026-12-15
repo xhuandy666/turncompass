@@ -64,10 +64,10 @@ const question = $('dialog');
 let prefs = {},
   levels = {},
   models = [],
-  mode = '任务规划',
   tid = '',
   source = null,
   record = null,
+  pilotUI = null,
   job = null;
 let loadingContext = false,
   modified = false,
@@ -83,9 +83,8 @@ let loadingContext = false,
   lastInput = '',
   storing = false,
   alreadyInit = false,
-  loadedAt = 0;
-const fallbackGoal = '结合这次会话，找出最值得推进的下一步，给我一条可以直接执行的 Prompt。';
-const reviewGoal = '复盘这段对话的现状、遗漏和重复尝试，给出打破僵局的下一条具体指令。';
+  freshForm = true,
+  refreshTimer;
 const fmt = (t) =>
   new Date(t).toLocaleString('zh-CN', {
     month: 'short',
@@ -272,14 +271,10 @@ window.addEventListener('blur', hideHelp);
 function scope() {
   const snapshot = $('include').checked && source?.chars ? source.snapshot : '';
   const supplement = $('supplement').value.trim();
-  const goal =
-    $('goal').value.trim() ||
-    (snapshot || supplement ? (mode === '会话复盘' ? reviewGoal : fallbackGoal) : '');
   return {
-    mode,
+    goal: $('goal').value.trim(),
     scope: $('scope').value,
     preference: $('pref').value,
-    goal,
     snapshot,
     supplement,
     model: $('model').value,
@@ -295,48 +290,99 @@ function activeContext() {
     ? [
         isMain ? '本会话' : '所选会话',
         source.edited ? '已编辑' : '全部 ' + source.count + ' 轮',
-        $('include').checked ? '点开预览' : '已停用',
+        !$('include').checked ? '已停用' : source.awaitingAnswer ? '末轮待回复' : '点开预览',
       ].join(' · ')
     : source
-      ? '没有已保存的问答，点此重新获取'
+      ? source.edited ? '本次副本已清空' : '暂无已保存的问答，点此重新获取'
       : tid
-        ? '点此载入并预览，之后再决定是否分析'
+        ? '载入后可留空，直接生成下一步'
         : '使用 Codex 中的完整问答';
   $('ctxInfo').textContent = loadingContext ? '保留早期决定和最新进展' : detail;
   $('contextHead').disabled = loadingContext;
+  $('otherThread').hidden = !tid || !!source?.chars;
+  $('otherThread').disabled = loadingContext;
+  if (!tid || source?.chars) $('contextHead').setAttribute('aria-haspopup', 'dialog');
+  else $('contextHead').removeAttribute('aria-haspopup');
   $('include').disabled = loadingContext || !source?.chars;
   $('include').parentElement.hidden = !source?.chars;
 }
 function loadConversation(meta, include = true) {
   source = meta;
-  loadedAt = Date.now();
   $('include').checked = !!meta?.chars && include;
   render();
 }
-async function readCurrent(id = '', keep = false) {
+// Auto-load is a preference for opening a panel, not a freshness setting.
+// Explicitly loaded current threads stay live too. Edited copies, other
+// threads and opted-out snapshots are deliberately pinned.
+function followsCurrent() {
+  return !!tid && !desktop && (source
+    ? source.id === tid && !source.edited && (!source.chars || $('include').checked)
+    : freshForm && !!prefs.auto);
+}
+// A new composer can acquire its first thread id after the sidebar opens.
+// Resolve only a missing binding. Never jump from a known id to another chat.
+let pendingBinding = null;
+async function recoverBinding() {
+  if (desktop || tid) return tid;
+  pendingBinding ??= call('init').then(v => {
+    if (!tid && v.threadId) {
+      tid = v.threadId;
+      render();
+    }
+    return tid;
+  }).catch(() => '').finally(() => { pendingBinding = null; });
+  return pendingBinding;
+}
+function refreshOnReturn() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    if (document.hidden || $('main').hidden || question.open || job || storing || loadingContext ||
+        $('form').hidden || !$('pilot').hidden) return;
+    if (!tid) await recoverBinding();
+    if (document.hidden || question.open || job || storing || loadingContext ||
+        $('form').hidden || !$('pilot').hidden || !followsCurrent()) return;
+    readCurrent(tid, true, true);
+  }, 100);
+}
+window.addEventListener('focus', refreshOnReturn);
+document.addEventListener('visibilitychange', refreshOnReturn);
+async function readCurrent(id = '', keep = false, quiet = false) {
+  clearTimeout(refreshTimer);
   const ticket = ++request;
-  loadingContext = true;
-  warn();
-  render();
+  if (!quiet) {
+    loadingContext = true;
+    warn();
+    render();
+  }
   const chosen = id || tid;
-  const prevOn = $('include').checked;
+  const previous = source;
+  const prevOn = !source?.chars || $('include').checked;
   try {
     if (!chosen) throw Error('没有绑定本会话。请手动选择。');
     const data = await call(chosen === tid ? 'current' : 'select', { id: chosen });
     if (ticket !== request) return false;
+    if (quiet && (previous !== source || !followsCurrent() || question.open || job || storing ||
+                  $('form').hidden || !$('pilot').hidden)) return false;
+    if (chosen === tid && data.id === tid && (data.waiting || (data.complete && !data.chars))) {
+      if (previous?.chars && previous.id === tid)
+        throw Error('当前问答暂时不可用，未使用旧记录生成。请稍后重试。');
+      if (previous?.chars) throw Error('当前会话暂时没有可读取的消息。');
+      loadConversation({ id: tid, waiting: true, chars: 0 });
+      return true;
+    }
     if (data.id !== chosen || !data.complete || !data.snapshot)
       throw Error('未能确认完整会话，请刷新。');
     loadConversation(data, keep ? prevOn : true);
     return true;
   } catch (e) {
-    if (ticket !== request) return false;
+    if (ticket !== request || quiet) return false;
     warn(
       (e.message || '未能载入会话。') +
         (source?.chars ? ' 已保留先前载入的会话。' : ' 可手动选择或仅输入任务。'),
     );
     return false;
   } finally {
-    if (ticket === request) {
+    if (!quiet && ticket === request) {
       loadingContext = false;
       render();
     }
@@ -362,18 +408,14 @@ function choice(parent, title, hint, i, cb) {
   buttonEl.title = hint;
   return buttonEl;
 }
-function chooseSource() {
-  if (!tid) return pickThread();
-  const b = modal('使用哪条会话？');
-  choice(b, '获取本会话', '从第一轮开始，读取本次对话的全部问答。', 'chat', () => {
-    closeDialog();
-    readCurrent();
-  });
-  choice(b, '选择其他会话', '从本机 Codex 记录中选择。', 'list', pickThread);
-  dismiss();
-}
-$('contextHead').onclick = () => (source?.chars ? preview() : chooseSource());
-$('include').onchange = render;
+$('otherThread').onclick = () => replaceCtx(pickThread);
+$('contextHead').onclick = async () => {
+  if (!tid && !desktop) await recoverBinding();
+  if (!source?.chars) return replaceCtx(() => tid ? readCurrent() : pickThread());
+  if (followsCurrent() && !(await readCurrent(tid, true))) return;
+  if (source?.chars && !question.open) return preview();
+};
+$('include').onchange = () => { render(); refreshOnReturn(); };
 async function preview() {
   const b = modal('会话记录', true);
   el(b, 'p', source.title || '所选会话');
@@ -394,7 +436,7 @@ async function preview() {
     '刷新',
     () => {
       closeDialog();
-      replaceCtx(() => readCurrent(source.id));
+      replaceCtx(() => readCurrent(source.id, true));
     },
     'link',
   );
@@ -436,6 +478,7 @@ async function preview() {
       ' 轮 · ' +
       local.chars.toLocaleString('zh-CN') +
       ' 字 · 只含提问和最终答复' +
+      (local.awaitingAnswer ? ' · 末轮还没有最终回复' : '') +
       (local.attachments ? '，附件原件需另行提供' : '');
     nav.hidden = local.pages < 2;
     select.replaceChildren();
@@ -533,15 +576,23 @@ function render() {
   $('generate').disabled =
     !!job || loadingContext || !x.model || !x.level || storing || x.supplement.length > 100000;
   $('editExtra').hidden = !$('supplement').value;
-  $('privacyText').textContent = x.snapshot
-    ? '所选问答将交给模型，使用你的 Codex 额度'
+  $('privacyText').textContent = followsCurrent()
+    ? '生成前同步本会话全部问答，使用你的 Codex 额度'
+    : x.snapshot ? '所选问答将交给模型，使用你的 Codex 额度'
     : '仅分析本次输入，使用你的 Codex 额度';
-  $('generateText').textContent =
-    x.mode === '会话复盘'
-      ? '复盘并生成下一步'
-      : !$('goal').value.trim() && x.snapshot
-        ? '生成下一步指令'
-        : '生成 Prompt';
+  const materials = !!(x.snapshot || x.supplement);
+  $('goalLabel').textContent = materials ? '接下来想做什么？' : '想让 Codex 做什么？';
+  $('goal').placeholder = x.snapshot
+    ? '写下目标或卡点。留空时会复盘对话，找出遗漏和下一步。'
+    : x.supplement
+      ? '描述目标，或留空让模型根据材料建议下一步。'
+      : '例如「给笔记加一个离线搜索功能，先出方案。」';
+  $('generateText').textContent = !x.goal && materials ? '生成下一步' : '生成提示词';
+  $('materialCount').textContent = x.supplement ? x.supplement.length.toLocaleString('zh-CN') + ' 字' : '可选';
+  const label = models.find(m => m.id === x.model)?.label || x.model;
+  const custom = [x.scope !== '按需判断' && x.scope, x.preference !== '平衡' && x.preference].filter(Boolean);
+  $('optionsSummary').textContent = [[label, levels[x.level]].filter(Boolean).join(' · '),
+    custom.join(' · ')].filter(Boolean).join('\n');
   const multi =
     (x.snapshot ? source.bytes : 2) + new TextEncoder().encode(JSON.stringify(x.supplement)).length >
     360000;
@@ -554,6 +605,8 @@ function render() {
   $('costHint').hidden = !cost;
   if (!record) return;
   const txt = $('prompt').value;
+  $('pilotFromPlan').hidden = desktop || !tid || !txt.trim();
+  $('pilotFromPlan').disabled = storing || !!job;
   $('stale').hidden = lastInput === JSON.stringify(x);
   $('apply').disabled = !txt.trim() || storing || (!desktop && !TurnCompassBridge.supportsDraft());
   $('apply').title = $('apply').disabled
@@ -605,21 +658,15 @@ function updateShortcut() {
           ? 'Tab 填入 · Esc 跳过'
           : '追加到草稿，不自动发送';
 }
-$('backInput').onclick = () => show('input');
+$('backInput').onclick = () => { show('input'); refreshOnReturn(); };
 $('backResult').onclick = () => show('output');
-function setMode(v) {
-  mode = v === '会话复盘' ? v : '任务规划';
-  const r = mode === '会话复盘';
-  $('plan').setAttribute('aria-pressed', String(!r));
-  $('review').setAttribute('aria-pressed', String(r));
-  $('goalLabel').textContent = r ? '哪里需要重新判断？' : '想推进什么任务？';
-  $('goal').placeholder = r
-    ? '留空即可检查整个对话，找出遗漏、重复尝试和下一步。'
-    : '描述目标和限制，或留空，根据会话生成下一步指令。';
+function compose() {
+  pilotUI?.leave();
+  $('compose').setAttribute('aria-pressed', 'true');
   render();
 }
-$('plan').onclick = () => setMode('任务规划');
-$('review').onclick = () => setMode('会话复盘');
+$('compose').onclick = () => { compose(); refreshOnReturn(); };
+$('analysisOptions').ontoggle = hideHelp;
 $('goal').oninput = () => {
   goalTouched = true;
   render();
@@ -699,6 +746,7 @@ async function appendMaterial(text) {
     toast('输入已变化，请重新添加文档。');
     return;
   }
+  $('materials').open = true;
   $('supplement').value = r.supplement;
   $('supplement').scrollTop = $('supplement').scrollHeight;
   $('supplement').dispatchEvent(new Event('input'));
@@ -792,6 +840,7 @@ function selectDefaults() {
 }
 async function clearForm() {
   ++request;
+  freshForm = true;
   loadingContext = false;
   warn();
   record = null;
@@ -802,7 +851,8 @@ async function clearForm() {
   $('goal').value = $('prompt').value = $('supplement').value = '';
   selectDefaults();
   loadConversation(null);
-  setMode('任务规划');
+  $('materials').open = $('analysisOptions').open = false;
+  compose();
   show('input');
   if (desktop) {
     await native('resetWorkspace');
@@ -839,6 +889,9 @@ function describe(r) {
 }
 function fillInput(r) {
   const x = r.input;
+  // Reopening a saved result must not silently substitute the current
+  // conversation for an expired preview or an intentionally blank input.
+  freshForm = false;
   warn();
   $('goal').value = x.goal || '';
   $('supplement').value = x.supplement ?? x.context ?? '';
@@ -848,7 +901,8 @@ function fillInput(r) {
   loadConversation(r.expired ? null : x.conversation || null);
   if (r.expired) warn('已恢复指令和补充材料。原会话文本未长期保存，重新分析前请再次获取会话。');
   if (desktop) native('resetWorkspace').catch(() => {});
-  setMode(x.mode);
+  $('materials').open = !!$('supplement').value;
+  compose();
 }
 function resumeRecord(r) {
   if (!noJob()) return;
@@ -927,29 +981,25 @@ function track(j) {
   show('running');
   setTimeout(refreshJob, 550);
 }
-async function start() {
+async function start(acceptedPartial = '') {
   if (!noJob() || storing || loadingContext) return;
-  let x = scope();
-  if (
-    x.snapshot &&
-    tid &&
-    source?.id === tid &&
-    prefs.auto &&
-    !source.edited &&
-    Date.now() - loadedAt > 30000
-  ) {
-    const old = source.fingerprint;
+  if (!tid && !desktop && prefs.auto) {
+    await recoverBinding();
+    if (job || storing || loadingContext || question.open) return;
+  }
+  if (followsCurrent()) {
     if (!(await readCurrent(tid, true))) return;
-    if (old !== source?.fingerprint) {
-      warn('会话有更新，已刷新全部问答。补充材料未改动，请核对后继续。');
+    if (source?.awaitingAnswer && source.snapshot !== acceptedPartial) {
+      const snapshot = source.snapshot;
+      confirmBox('末轮还没有最终回复', '可以等回复完成后再生成，或仅分析目前已保存的问答。',
+        '使用已有问答', () => start(snapshot));
       return;
     }
-    x = scope();
   }
-  if (!x.goal || (x.mode === '会话复盘' && !x.snapshot && !x.supplement)) {
-    warn(
-      x.mode === '会话复盘' ? '请选择一条会话，或在补充材料中粘贴对话。' : '请输入任务，或先选择会话。',
-    );
+  const x = scope();
+  if (!x.goal && !x.snapshot && !x.supplement) {
+    warn('请描述目标、获取会话或添加补充材料。');
+    $('goal').focus();
     return;
   }
   if (!x.model || !x.level) return;
@@ -961,6 +1011,7 @@ async function start() {
     const safe = await call('clean', { goal: x.goal, supplement: x.supplement });
     if (safe.goal !== x.goal || safe.supplement !== x.supplement) {
       $('goal').value = safe.goal;
+      if (safe.supplement !== x.supplement) $('materials').open = true;
       $('supplement').value = safe.supplement;
       warn('已隐藏疑似敏感信息，请检查后再次点击分析。');
       return;
@@ -978,7 +1029,7 @@ async function start() {
     render();
   }
 }
-$('generate').onclick = start;
+$('generate').onclick = () => start();
 $('stop').onclick = async () => {
   if (!job) return;
   $('stop').disabled = true;
@@ -1217,8 +1268,8 @@ $('settings').onclick = () => {
     '手动收藏或开启保存后，目标、补充材料、会话标识与结果会以明文保存在本机，最多 80 条。选择会话时不会另存全文。',
     'hint',
   );
-  el(b, 'h3', '如何选择模式');
-  el(b, 'p', '任务规划从目标出发设计步骤。会话复盘回顾已经做过什么、哪里卡住了，再给下一条指令。');
+  el(b, 'h3', '如何生成下一步');
+  el(b, 'p', '写下新目标或卡点，模型会结合启用的材料生成提示词。载入会话后留空，即可复盘已做的尝试和未解决的问题。');
   el(b, 'h3', '模型会读到什么');
   el(
     b,
@@ -1258,12 +1309,13 @@ $('settings').onclick = () => {
       preference: $('pref').value,
     });
     toast('设置已保存。');
+    refreshOnReturn();
   });
 };
 $('retry').onclick = () => location.reload();
 window.addEventListener('unhandledrejection', (e) => toast(e.reason || '操作未完成。'));
 document.addEventListener('keydown', (e) => {
-  if (question.open || job || !e.metaKey || e.isComposing) return;
+  if (question.open || job || !e.metaKey || e.isComposing || !$('pilot').hidden) return;
   if (e.key === 'Enter') {
     e.preventDefault();
     $('generate').click();
@@ -1287,6 +1339,23 @@ async function init() {
     models = cat.models;
     if (!models.length) throw Error('未发现可用模型。');
     for (const m of models) $('model').add(new Option(m.label, m.id));
+    if (desktop) $('mode').hidden = true;
+    else pilotUI = createPilotUI({
+      $, call, models, levels, getTid: () => tid, recoverBinding, toast, button, el, confirmBox, initial: v.pilot,
+      open: () => show('input'), executeWithChecks,
+      filled: text => {
+        if (record && $('prompt').value.trim() === text) {
+          lastSent = $('prompt').value;
+          filledWithTab = false;
+          render();
+        }
+      },
+      fromPlan: () => record && ({
+        task: $('prompt').value.trim(),
+        criteria: record.result.checks?.join('\n') || '',
+        filled: lastSent === $('prompt').value,
+      }),
+    });
     $('loading').hidden = true;
     $('main').hidden = false;
     if (desktop)
@@ -1302,7 +1371,11 @@ async function init() {
     if (v.job) {
       fillInput(v.job);
       track(v.job);
-    } else await clearForm();
+    } else {
+      await clearForm();
+      if (v.pilot && (v.pilot.active || Date.now() - v.pilot.finishedAt < 900000))
+        pilotUI?.open();
+    }
     window.turncompassReady = true;
   } catch (e) {
     $('loading').hidden = $('main').hidden = true;

@@ -1,5 +1,5 @@
 <p align="center"><img src="plugins/turncompass/assets/logo.svg" alt="" width="72"></p>
-<h1 align="center">TurnCompass</h1>
+<h1 align="center">TurnCompass 3</h1>
 <p align="center"><strong>Fifty turns into a Codex conversation, what should you ask next?</strong></p>
 <p align="center"><a href="README.md">简体中文</a> · macOS beta · <a href="#install">Install</a> · <a href="PRIVACY.md">Privacy</a></p>
 
@@ -16,6 +16,11 @@ That’s why I built **TurnCompass**, a sidebar plugin for Codex. Give GPT-6.3 A
 - **What to ask next.** Get an editable prompt that carries forward your constraints, what you’ve already tried, and how to check the result.
 - **Which model and setting to use.** See when High is enough, when parallel work warrants Ultra, and when to try Persistent mode.
 
+**TurnCompass 3** combines planning and conversation review in one field. Enter a goal or load a conversation and leave the field blank for the next step. An optional second model can check the work and request a follow-up.
+
+<p align="center"><img src="docs/screenshots/start.png" width="43%" alt="Start with a new goal"> <img src="docs/screenshots/next.png" width="43%" alt="Leave the goal blank to review the selected conversation"></p>
+<p align="center"><sub>Version 3 panel with example data.</sub></p>
+
 ## Four moments when I’d open the sidebar
 
 | Where you’re stuck | A prompt TurnCompass could draft |
@@ -30,7 +35,7 @@ That’s why I built **TurnCompass**, a sidebar plugin for Codex. Give GPT-6.3 A
 On the left, Codex explains how to tell the two causes apart. On the right, TurnCompass turns those checks into a prompt. Press <kbd>Tab</kbd> in the panel’s **执行 Prompt** field to append it to the draft on the left. You decide when to send.
 
 <p align="center"><img src="docs/walkthrough.png" alt="Codex desktop with TurnCompass open. The draft on the left matches the read-only investigation prompt on the right, which asks for cache and origin evidence by request ID." width="1512"></p>
-<p align="center"><sub>Actual desktop screenshot with a sample conversation. Personal history and account details are redacted. Click to enlarge.</sub></p>
+<p align="center"><sub>Desktop screenshot from version 2.x with a sample conversation. Personal history and account details are redacted. Click to enlarge.</sub></p>
 
 ## One bug, three ways to work
 
@@ -82,10 +87,20 @@ If your shell cannot find Codex, [download the ZIP](https://github.com/xhuandy66
 
 ## Try it
 
-1. Select **会话复盘** to review a conversation or **任务规划** to plan a new task.
-2. Choose **获取本会话** to preview the current thread, or paste this example into **补充材料** without loading a thread. “Staging still shows the old page. I cleared the cache and tried another device. The agent suggested clearing the cache again. CI passed, but nobody checked which build is deployed.”
-3. Choose a model and reasoning effort for the analysis. Ask for the next diagnostic step. Click the blue action button.
-4. Edit the result. Press <kbd>Tab</kbd> in the panel’s **执行 Prompt** field or click **填入当前草稿** to append the suggestion to your draft. Press <kbd>Esc</kbd> to skip insertion and navigate with Tab. You decide when to send. Use **复制** to copy the prompt if the host lacks draft support.
+1. In **写提示词**, enter your goal or select **获取本会话** to load the current conversation. Leave the goal blank to review it, or add a specific question to focus the next prompt.
+2. Expand **补充材料** to add documents or **分析设置** to choose the analysis model, reasoning effort, scope and preference. Generate and edit your prompt. Press <kbd>Tab</kbd> in the prompt field to append it to your draft. Send when ready.
+3. Optional **自动监督** checks the next task you submit to this chat. Review the plugin’s UserPromptSubmit, Stop and Interrupt hooks under Settings → Hooks first. You can request suggestions only, or let Codex continue up to three times. Start with **试用示例**. [Trial guide in Chinese](docs/TRY-3.md)
+
+Enabling hooks alone does not arm a task. The review model receives the request, acceptance criteria, current answer, prior reviews and limited tool summaries. It uses additional Codex quota. The panel stores the latest review per chat on your Mac. Closing the panel keeps supervision active. Stop supervision in the sidebar and use Codex’s stop button to interrupt work already in progress.
+
+## Update an existing GitHub installation
+
+```bash
+codex plugin marketplace upgrade turncompass-plugins
+codex plugin add turncompass@turncompass-plugins
+```
+
+Open a fresh local chat after updating. Review the new hooks if you want automatic supervision.
 
 ## Data, usage and removal
 

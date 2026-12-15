@@ -85,24 +85,28 @@ export function scrub(s) {
 function temp() {
   return mkdtempSync(join(tmpdir(), 'turncompass-'));
 }
-export function query(requests, onResult) {
+export function query(requests, onResult, { inspectHooks = false, timeout = 24000, signal } = {}) {
+  if (signal?.aborted) return Promise.reject(Error('已取消。'));
   return new Promise((resolve, reject) => {
     const cwd = temp(),
-      p = launch(['app-server', '--stdio', ...disabled], cwd);
+      p = launch(['--no-daemon', 'app-server', '--stdio', ...(inspectHooks ? [] : disabled)], cwd);
     const lines = createInterface({ input: p.stdout });
     p.stderr.resume();
     let timer;
     function arm() {
       clearTimeout(timer);
-      timer = setTimeout(() => end(new Error('Codex 查询超时，请重试。')), 24000);
+      timer = setTimeout(() => end(new Error('Codex 查询超时，请重试。')), timeout);
     }
     arm();
     let ended = false;
+    const abort = () => end(new Error('已取消。'));
+    signal?.addEventListener('abort', abort, { once: true });
     const results = [];
     const send = (method, params, id) => p.stdin.write(JSON.stringify({ method, params, id }) + '\n');
     function end(error) {
       if (ended) return;
       ended = true;
+      signal?.removeEventListener('abort', abort);
       clearTimeout(timer);
       lines.close();
       p.stdin.end();
@@ -125,12 +129,12 @@ export function query(requests, onResult) {
       }
       if (!Number.isInteger(m.id) || m.method) return;
       if (m.error) {
-        const notReady = /not materialized|before first user message/.test(m.error.message);
-        return end(
-          new Error(
-            notReady ? '当前会话还没有保存的消息。' : '暂时无法读取该条记录。可改用手动选择或粘贴。',
-          ),
+        const notReady = /not materialized|before first user message|thread not loaded/i.test(m.error.message);
+        const error = new Error(
+          notReady ? '当前会话暂时没有可读取的消息。' : '暂时无法读取该条记录。可改用手动选择或粘贴。',
         );
+        if (notReady) error.code = 'THREAD_NOT_READY';
+        return end(error);
       }
       if (m.id === 1) send('initialized', {});
       else {
@@ -147,7 +151,8 @@ export function query(requests, onResult) {
     });
     send(
       'initialize',
-      { clientInfo: { name: 'turncompass', title: 'TurnCompass', version: '2.2.1-beta.3' } },
+      { clientInfo: { name: 'turncompass', title: 'TurnCompass', version: '3.0.0-beta.1' },
+        ...(inspectHooks ? { capabilities: { experimentalApi: true } } : {}) },
       1,
     );
   });
@@ -270,6 +275,7 @@ export async function thread(id) {
 const schema = JSON.parse(readFileSync(join(dir, 'answer.json'), 'utf8'));
 const notesPrompt = readFileSync(join(dir, 'notes.txt'), 'utf8');
 const directions = readFileSync(join(dir, 'turncompass.txt'), 'utf8');
+const reviewPrompt = readFileSync(join(dir, 'review.txt'), 'utf8');
 const effortLimits = {
   low: 240,
   medium: 360,
@@ -280,7 +286,6 @@ const effortLimits = {
   persistent: 7200,
 };
 export const scopes = ['按需判断', '只读分析', '只给方案', '本地实现'];
-export const modes = ['任务规划', '会话复盘'];
 export const prefs = ['平衡', '速度优先', '质量优先'];
 function oneOf(value, values) {
   if (!values.includes(value)) throw new Error('不支持的配置，请重新选择。');
@@ -288,17 +293,23 @@ function oneOf(value, values) {
 }
 export function prepare(x) {
   const fields = {
-    mode: oneOf(x.mode, modes),
     scope: oneOf(x.scope, scopes),
     preference: oneOf(x.preference, prefs),
     goal: scrub(x.goal).trim(),
     context: scrub(x.context).trim(),
     supplement: scrub(x.supplement).trim(),
   };
-  if (!fields.goal || fields.goal.length > 5000) throw new Error('请填写目标，最多 5,000 字。');
+  if (fields.goal.length > 5000) throw new Error('目标最多 5,000 字。');
   if (fields.supplement.length > 100000) throw Error('补充材料超过 100,000 字，请精简后再试。');
-  if (fields.mode === modes[1] && !fields.context && !fields.supplement)
-    throw new Error('请导入要复盘的会话或粘贴对话。');
+  // Explicit goals always win, including goals restored from 2.x. Only supply
+  // an intent when the field is blank. The model interprets the actual content.
+  if (!fields.goal) {
+    if (fields.context.trim()) {
+      fields.goal = '复盘这段会话，找出最后确认的进度、遗漏和已排除的方案。给我一条能推进任务的下一步指令。';
+    } else if (fields.supplement.trim()) {
+      fields.goal = '根据补充材料判断目标和约束，给我一条能推进任务的下一步指令。没有足够依据时，先列出需要确认的关键问题。';
+    } else throw new Error('请描述目标、获取会话或添加补充材料。');
+  }
   return fields;
 }
 export function analysisArgs(model, level, output, stage = 'final') {
@@ -326,7 +337,7 @@ export function analysisArgs(model, level, output, stage = 'final') {
     '-m',
     model,
     '--output-schema',
-    join(dir, stage === 'notes' ? 'notes.json' : 'answer.json'),
+    join(dir, stage === 'notes' ? 'notes.json' : stage === 'review' ? 'review.json' : 'answer.json'),
     '-o',
     output,
     '-',
@@ -380,7 +391,11 @@ export async function runAnalysis(input, signal, onProgress) {
     onProgress,
   );
 }
+export function reviewTask(model, level, fields, signal) {
+  return runPart(model, level, 'review', fields, signal);
+}
 async function runPart(model, level, stage, fields, signal) {
+  if (signal.aborted) throw new Error('已取消分析。');
   const cwd = temp(),
     output = join(cwd, 'result-' + randomUUID() + '.json');
   try {
@@ -401,7 +416,8 @@ async function runPart(model, level, stage, fields, signal) {
       child.once('error', () => rej(new Error('无法启动本机 Codex。')));
       child.once('close', res);
     });
-    child.stdin.end((stage === 'notes' ? notesPrompt : directions) + '\n' + JSON.stringify(fields));
+    const template = stage === 'notes' ? notesPrompt : stage === 'review' ? reviewPrompt : directions;
+    child.stdin.end(template + '\n' + JSON.stringify(fields));
     let code;
     try {
       code = await ended;
@@ -418,6 +434,7 @@ async function runPart(model, level, stage, fields, signal) {
     } catch {
       throw new Error('返回的数据格式不完整，请重试。');
     }
+    if (stage === 'review') return result;
     return stage === 'notes' ? { notes: scrub(result.notes) } : checkResult(result);
   } finally {
     rmSync(cwd, { force: true, recursive: true });

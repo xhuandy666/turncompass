@@ -53,7 +53,8 @@ export function historyPages(scrub) {
   const cursors = new Set(),
     seen = new Set(),
     records = [];
-  let attachments = 0,
+  let awaitingAnswer = false,
+    attachments = 0,
     fetched = 0;
   return {
     consume(page) {
@@ -65,6 +66,15 @@ export function historyPages(scrub) {
         return true;
       });
       const part = readTurns(items, scrub, records.length);
+      for (const turn of items) {
+        const messages = turn.items || [];
+        if (!messages.some(i => i.type === 'userMessage' || i.type === 'agentMessage')) continue;
+        // A second App Server can see a live turn as "interrupted" before
+        // completion. A new user message alone is not a finished exchange.
+        awaitingAnswer = !turn.completedAt && turn.status !== 'completed' &&
+          messages.some(i => i.type === 'userMessage') &&
+          !messages.some(i => i.type === 'agentMessage' && (!i.phase || i.phase === 'final_answer') && i.text?.trim());
+      }
       attachments += part.attachments;
       fetched += items.length;
       records.push(...part.turns);
@@ -76,7 +86,7 @@ export function historyPages(scrub) {
       return cursor;
     },
     result() {
-      return { text: records.join('\n\n'), count: records.length, attachments, fetched, complete: true };
+      return { text: records.join('\n\n'), count: records.length, attachments, fetched, complete: true, awaitingAnswer };
     },
   };
 }

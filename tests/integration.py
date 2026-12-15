@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='turncompass-test-') as tmp:
   if result.get('isError'):raise ValueError(result['content'][0]['text'])
   return result.get('_meta',{}).get('turncompass/result',result)
  try:
-  rpc('initialize',{'clientInfo':dict(name='turncompass_test',version='2.2.1-beta.3'),'capabilities':{'experimentalApi':True}})
+  rpc('initialize',{'clientInfo':dict(name='turncompass_test',version='3.0.0-beta.1'),'capabilities':{'experimentalApi':True}})
   rpc('initialized',{},True)
   ids=[]
   for i in ['A','B']:

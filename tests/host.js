@@ -124,6 +124,8 @@ t.addEventListener('load', async () => {
   $('goal').value = '把 示例项目 首页的主按钮改成蓝色，复用已有主题，其他页面保持原样。';
   $('goal').dispatchEvent(new Event('input'));
   if (window.testMode === 'scope' || window.testMode === 'pref') {
+    $('analysisOptions').open=true;
+    await wait(40);
     $(window.testMode + 'Help').click();
     await wait(220);
     ready();
@@ -135,6 +137,8 @@ t.addEventListener('load', async () => {
   }
   if (window.testMode === 'expand') {
     $('contextHead').click();
+    for (let k = 0; k < 100 && !d.querySelector('#content textarea:not([disabled])'); k++) await wait(20);
+    check($('dialog').open && d.querySelector('#content textarea')?.value, 'preview');
     ready();
     return;
   }

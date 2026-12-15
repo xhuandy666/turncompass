@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "/bin/sh \"${PLUGIN_ROOT}/run.sh\" --hook", "timeout": 5}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "/bin/sh \"${PLUGIN_ROOT}/run.sh\" --hook", "timeout": 180, "statusMessage": "TurnCompass · 检查本轮监督状态"}]}
+    ],
+    "Interrupt": [
+      {"hooks": [{"type": "command", "command": "/bin/sh \"${PLUGIN_ROOT}/run.sh\" --hook", "timeout": 3}]}
+    ]
+  }
+}

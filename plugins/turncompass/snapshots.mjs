@@ -19,7 +19,9 @@ export class Sessions {
       ) {
         saved.delete(id);
         saved.set(id, v);
-        return { ...v.meta, time: props.time };
+        // Status and title may change before any message text does.
+        v.meta = { ...v.meta, time: props.time, title: props.title, awaitingAnswer: props.awaitingAnswer };
+        return { ...v.meta };
       }
     }
     const pages = splitText(text, 12000);

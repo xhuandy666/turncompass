@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["decision", "reason", "next", "kind", "basis", "progress", "requiresApproval"],
+  "properties": {
+    "decision": { "type": "string", "enum": ["complete", "continue", "redirect", "ask"] },
+    "reason": { "type": "string" },
+    "next": { "type": "string" },
+    "kind": { "type": "string", "enum": ["answer", "inspect", "verify", "localChange", "human", "finish"] },
+    "basis": { "type": "string", "enum": ["answer", "observed", "missing"] },
+    "progress": { "type": "boolean" },
+    "requiresApproval": { "type": "boolean" }
+  }
+}

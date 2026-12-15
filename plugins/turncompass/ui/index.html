@@ -16,34 +16,107 @@
 <div id="bootError" hidden><h2>暂时无法连接</h2><p id="bootReason"></p><button id="retry" class="primary">重试</button></div>
 <main id="main" hidden>
  <section id="form">
-  <div id="mode" class="segments" role="group" aria-label="分析方式">
-   <button id="plan" aria-pressed="true">任务规划</button><button id="review" aria-pressed="false">会话复盘</button>
+  <div id="mode" class="segments" role="group" aria-label="功能">
+   <button id="compose" aria-pressed="true">写提示词</button>
+   <button id="pilotTab" aria-pressed="false">自动监督</button>
   </div>
-  <div class="context">
-    <button id="contextHead" class="contextHead grow" aria-haspopup="dialog">
-     <i data-i="chats"></i><span class="ctxWords"><strong id="ctxTitle">获取本会话</strong><span id="ctxInfo"></span></span><i data-i="right"></i>
-    </button>
-    <label class="switch" title="本次使用会话记录"><input type="checkbox" id="include" aria-label="本次使用会话记录"><span></span></label>
+  <div id="pilot" hidden>
+    <div id="pilotSetup">
+      <div class="pilotIntro">
+        <div class="row"><h2 class="grow">只跟进下一条任务</h2><button id="pilotExample" class="link">试用示例</button></div>
+        <p>你在左侧发任务。Codex 准备结束时，独立模型会核对结果，按你的设置跟进。</p>
+      </div>
+      <div id="pilotHealth" class="warn" role="status" hidden>
+        <strong id="pilotHealthTitle"></strong>
+        <p id="pilotHealthText"></p>
+        <button id="pilotRetry" class="link">重新检查<i data-i="refresh"></i></button>
+      </div>
+      <details class="pilotDraft" id="pilotDraft" hidden>
+        <summary><span id="pilotDraftName">首条任务草稿</span></summary>
+        <p id="pilotDraftText"></p>
+        <button class="link" id="pilotDropDraft">移除草稿</button>
+      </details>
+      <div class="row labelRow">
+        <label for="pilotCriteria">验收要求</label><span class="dim">可选</span>
+      </div>
+      <textarea id="pilotCriteria" rows="3" maxlength="2000" placeholder="比如「必须按原来的步骤复测，不能只看单元测试。」"></textarea>
+      <div class="choices">
+        <div class="pickRow"><label for="pilotMode">复核后</label><select id="pilotMode"><option value="auto">自动接续</option><option value="suggest">只给建议</option></select></div>
+        <div class="pickRow" id="pilotScopeRow"><label for="pilotScope">接续范围</label><select id="pilotScope"><option value="read">文本和只读检查</option><option value="local">允许本地修改</option></select></div>
+        <div class="pickRow" id="pilotLimitRow"><label for="pilotLimit">接续上限</label><select id="pilotLimit"><option value="1">1 次</option><option value="2">2 次</option><option value="3" selected>3 次</option></select></div>
+      </div>
+      <div class="choices">
+        <div class="pickRow"><label for="pilotModel">监督模型</label><select id="pilotModel"></select></div>
+        <div class="pickRow"><label for="pilotLevel">推理档位</label><select id="pilotLevel"></select></div>
+      </div>
+      <p class="pilotNote" id="pilotNote"></p>
+      <details class="pilotDisclosure">
+        <summary>使用哪些信息？</summary>
+        <p>复核使用下一条任务原文、验收要求、当前回复、历次建议和本轮工具摘要。工具摘要只含命令类别、退出码、文件名和变更状态。不会自动读取其他会话。</p>
+        <p>本机只保留每个会话最近一次监督记录，24 小时后不再显示，下次开启时清理过期文件。可手动清除。关闭侧栏不会停止监督。接续遵守原有权限，不能代你批准请求。</p>
+      </details>
+      <div class="bottom">
+        <button id="pilotArm" class="primary full" disabled><i data-i="compass"></i><span id="pilotArmText">开启自动监督</span></button>
+        <div class="privacy">双模型使用 Codex 额度 · 最长跟进 30 分钟</div>
+      </div>
+    </div>
+    <div id="pilotLive" hidden>
+      <div class="pilotSummary">
+        <div class="row pilotTopline"><span id="pilotDot"></span><h2 id="pilotState" class="grow" role="status"></h2><span id="pilotCount" class="dim"></span></div>
+        <p id="pilotMessage"></p>
+        <div id="pilotTaskLabel" hidden></div>
+        <div class="pilotModels" id="pilotConfig"></div>
+        <div id="pilotPendingDraft" hidden>
+          <p id="pilotPendingText"></p>
+          <button id="pilotCopyTask" class="link">复制首条任务</button>
+        </div>
+      </div>
+      <div id="pilotRounds"></div>
+      <div class="bottom">
+        <button id="pilotStop" class="secondary full">停止监督并接管</button>
+        <p class="privacy" id="pilotStopHint">如需中断正在执行的工作，请同时在左侧按停止。</p>
+        <div class="row" id="pilotTerminal" hidden>
+          <button class="primary grow" id="pilotNew">监督下一条任务</button>
+          <button class="secondary" id="pilotClear">清除记录</button>
+        </div>
+      </div>
+    </div>
+    <div id="pilotError" class="warn" role="alert" hidden></div>
   </div>
   <div class="task">
-   <div class="row labelRow"><label id="goalLabel" for="goal" class="grow">想推进什么任务？</label><span id="nGoal" class="dim" hidden></span></div>
-   <textarea id="goal" rows="3" maxlength="5000" placeholder="描述目标和限制，或留空，根据会话生成下一步指令。"></textarea>
+   <div class="row labelRow"><label id="goalLabel" for="goal" class="grow">想让 Codex 做什么？</label><span id="nGoal" class="dim" hidden></span></div>
+   <textarea id="goal" rows="5" maxlength="5000" placeholder="例如「给笔记加一个离线搜索功能，先出方案。」"></textarea>
   </div>
-  <div class="extra">
-    <div class="row labelRow">
-     <label for="supplement">补充材料</label><span class="dim grow">可选</span>
-     <button id="editExtra" class="square" title="展开编辑" aria-label="展开补充材料" hidden><i data-i="expand"></i></button>
-     <button id="attach" class="square actionIcon" aria-label="添加文档或项目摘要" title="添加文档或项目摘要" aria-haspopup="dialog"><i data-i="attach"></i></button>
+  <div class="inputs">
+    <div class="context">
+      <button id="contextHead" class="contextHead grow" aria-haspopup="dialog">
+        <i data-i="chats"></i><span class="ctxWords"><strong id="ctxTitle">获取本会话</strong><span id="ctxInfo"></span></span><i data-i="right"></i>
+      </button>
+      <button id="otherThread" class="link" aria-haspopup="dialog" aria-label="选择其他会话" hidden>另选</button>
+      <label class="switch" title="本次使用会话记录"><input type="checkbox" id="include" aria-label="本次使用会话记录"><span></span></label>
     </div>
-    <textarea id="supplement" rows="2" aria-label="补充材料（可选）" placeholder="粘贴内容或添加文档。比如「请结合这份新文档和之前的讨论，再看看方案。」" spellcheck="false"></textarea>
-    <input type="file" id="upload" accept=".md,.txt,.csv,.log,.json,.rst,.yaml,.yml" hidden>
+    <details id="materials">
+      <summary><i data-i="attach"></i><span>补充材料</span><span class="dim grow" id="materialCount">可选</span><i data-i="right"></i></summary>
+      <div class="materialBody">
+        <textarea id="supplement" rows="3" aria-label="补充材料（可选）" placeholder="例如「刚拿到这份文档，请结合前面的讨论再看看。」" spellcheck="false"></textarea>
+        <input type="file" id="upload" accept=".md,.txt,.csv,.log,.json,.rst,.yaml,.yml" hidden>
+        <div class="row">
+          <button id="attach" class="link" aria-haspopup="dialog"><i data-i="plus"></i>添加文档或项目摘要</button>
+          <span class="grow"></span>
+          <button id="editExtra" class="square" title="展开编辑" aria-label="展开补充材料" hidden><i data-i="expand"></i></button>
+        </div>
+      </div>
+    </details>
   </div>
+  <details id="analysisOptions">
+    <summary><i data-i="settings"></i><span>分析设置</span><span class="dim grow" id="optionsSummary"></span><i data-i="right"></i></summary>
   <div class="choices">
     <div class="pickRow"><label for="model">分析模型</label><select id="model" aria-label="分析模型"></select></div>
     <div class="pickRow"><label for="level">推理档位</label><select id="level" aria-label="推理档位"></select></div>
     <div class="pickRow"><label for="scope">执行范围</label><button id="scopeHelp" class="info" aria-label="了解执行范围" aria-expanded="false" aria-describedby="scopeTip"><i data-i="info"></i></button><select id="scope" aria-label="执行范围"><option>按需判断</option><option>只读分析</option><option>只给方案</option><option>本地实现</option></select></div>
     <div class="pickRow"><label for="pref">推荐偏好</label><button id="prefHelp" class="info" aria-label="了解推荐偏好" aria-expanded="false" aria-describedby="prefTip"><i data-i="info"></i></button><select id="pref" aria-label="推荐偏好"><option>平衡</option><option>速度优先</option><option>质量优先</option></select></div>
   </div>
+  </details>
   <p id="costHint" class="hint" hidden></p>
   <div id="contextWarning" class="warn" role="status" hidden></div>
   <div class="bottom">
@@ -71,6 +144,7 @@
    <div class="bottom">
     <div class="row draftActions"><button class="primary grow" id="apply"><i data-i="insert"></i><span id="draftName">填入当前草稿</span><kbd id="tabKey" aria-hidden="true" hidden>Tab</kbd></button><button id="copy" class="secondary" aria-label="复制 Prompt"><i data-i="copy"></i>复制</button></div>
     <div class="row other"><span id="sendHint" class="grow" role="status">由你确认后发送</span><button class="link" id="freshDraft">新建草稿<i data-i="arrow"></i></button><button class="link" id="export">导出</button></div>
+    <button class="link full" id="pilotFromPlan" hidden>让监督模型跟进这条任务<i data-i="right"></i></button>
    </div>
   </div>
  </section>
@@ -86,4 +160,4 @@
  <p>不改变上方选定的分析模型和档位。</p>
 </div>
 <dialog id="dialog" aria-labelledby="dlgTitle"><div class="row modalHead"><h2 class="grow" id="dlgTitle"></h2><button id="dismiss" class="square" aria-label="关闭"><i data-i="close"></i></button></div><div id="content"></div><div id="actions" class="row"></div></dialog>
-<script src="bridge.js"></script><script src="panel.js"></script></body></html>
+<script src="bridge.js"></script><script src="pilot.js"></script><script src="panel.js"></script></body></html>
