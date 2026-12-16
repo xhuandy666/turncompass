@@ -19,6 +19,7 @@ python3 "$ROOT/tests/interactions.py"
 python3 "$ROOT/tests/tab_shortcut.py"
 python3 "$ROOT/tests/pilot_ui.py"
 python3 "$ROOT/tests/current_ui.py"
+python3 "$ROOT/tests/follow_ui.py"
 ```
 
 集成测试在隔离的用户目录中用本机 Codex App Server 安装插件，并用仅供测试的回环服务构造两条虚拟会话。检查 66 轮记录的首尾与中段、项目目录、手动切换和会话隔离。浏览器用例从上一步导出的实际面板 HTML 启动，在模拟宿主中验证提示、补充材料和草稿消息。测试不会向真实聊天发送内容。
@@ -36,3 +37,10 @@ python3 "$ROOT/tests/current_ui.py"
 ## 本会话更新
 
 `current_ui.py` 在本机隔离会话中保持同一个侧栏打开。用真实 App Server、插件和 CLI 连接回环测试服务，检查生成时传出的文本。覆盖空会话开场、短时间内连续更新、自动与手动载入、会话编号延迟出现、答复尚未保存、读取失败、停用、编辑和选定其他会话。
+
+
+## 三种模式和断点
+
+`pilot_ui.py` 还覆盖等待动画与减少动态效果、设置、预拟建议编辑保护、断点决策和草稿发送边界。先通过 `integration.py --export-ui` 导出面板。
+
+`follow_ui.py` 将真实面板的测试宿主接到独立的本地 App Server，模型来自回环测试服务。覆盖先发消息再跟进、先开面板再发、复核上一轮、决策后自动接续、半自动连续两轮仅填写草稿。所有发送都指向临时测试会话。

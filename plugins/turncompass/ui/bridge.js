@@ -3,8 +3,21 @@
 const TurnCompassBridge = (() => {
   const desktop = !!window.webkit?.messageHandlers?.native && location.protocol === 'file:';
   const native = (op, data = {}) => window.webkit.messageHandlers.native.postMessage({ op, ...data });
-  const writing = new Set(['start', 'cancel', 'revise', 'clear', 'edit', 'preferences',
-    'pilotArm', 'pilotStop', 'pilotClear']);
+  const writing = new Set([
+    'start',
+    'cancel',
+    'revise',
+    'clear',
+    'edit',
+    'preferences',
+    'pilotArm',
+    'pilotStop',
+    'pilotClear',
+    'pilotResume',
+    'pilotPause',
+    'pilotPulse',
+    'pilotDispatch',
+  ]);
   let seq = 0,
     caps = {},
     origin = null;
@@ -20,7 +33,7 @@ const TurnCompassBridge = (() => {
         reject(
           Error(
             method === 'ui/message'
-              ? '未收到草稿回执，请先查看输入框，避免重复填入。'
+              ? '未收到回执，请先核对左侧会话和草稿，避免重复操作。'
               : '客户端响应超时，请刷新面板后重试。',
           ),
         );
@@ -67,7 +80,7 @@ const TurnCompassBridge = (() => {
     const hello = await rpc(
       'ui/initialize',
       {
-        appInfo: { name: 'turncompass', version: '3.0.0-beta.1' },
+        appInfo: { name: 'turncompass', version: '3.1.0-beta.1' },
         appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
         protocolVersion: '2026-01-26',
       },
@@ -113,6 +126,21 @@ const TurnCompassBridge = (() => {
     if (response?.isError) throw Error('草稿未写入，请查看输入框后手动复制。');
     return true;
   }
+  // Only a panel action that starts/resumes full supervision may use this.
+  // The host owns delivery. Never retry a missing acknowledgement.
+  async function sendActive(text) {
+    if (!supportsDraft() || !text.trim()) throw Error('请在左侧手动发送。');
+    const r = await rpc(
+      'ui/message',
+      {
+        role: 'user',
+        content: [{ type: 'text', text }],
+        _meta: { 'openai/message': { target: 'active', send: true } },
+      },
+      12000,
+    );
+    if (r?.isError) throw Error('客户端未能发送，请先核对左侧记录。');
+  }
   async function copy(text) {
     if (desktop) return native('copy', { text });
     try {
@@ -132,5 +160,5 @@ const TurnCompassBridge = (() => {
       }
     }
   }
-  return { desktop, native, initialize, call, draft, copy, supportsDraft };
+  return { desktop, native, initialize, call, draft, copy, supportsDraft, sendActive };
 })();

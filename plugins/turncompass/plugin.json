@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "turncompass",
-  "version": "3.0.0-beta.1",
+  "version": "3.1.0-beta.1",
   "description": "在 Codex 侧栏把想法或会话整理成下一条提示词，还可让独立模型复核结果并跟进。",
   "extensions": {
     "com.openai": {
@@ -9,7 +9,7 @@
       "interface": {
         "displayName": "TurnCompass",
         "shortDescription": "从一个想法或一段对话，写好下一条提示词。",
-        "longDescription": "输入目标，或载入会话让模型复盘进展、生成下一步并推荐执行档位。需要跟进时可单独开启自动监督。独立模型只复核本会话下一条任务，最多接续三次。使用你的 Codex 额度。",
+        "longDescription": "手动生成提示词，半自动根据当前回复起草下一句，全自动核对结果并继续任务。支持中途接入和暂停后补充决定。跟进默认常驻，时长和接续次数可在设置中调整。使用你的 Codex 额度。",
         "developerName": "xhuandy666",
         "category": "Productivity",
         "brandColor": "#375CDE",

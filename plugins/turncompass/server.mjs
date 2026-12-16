@@ -8,14 +8,14 @@ const controls = ['start', 'cancel', 'revise', 'clear', 'edit', 'preferences', .
 import { shutdown } from './codex.mjs';
 const desktop = process.argv[2] === '--desktop';
 const service = new Service({ desktop });
-const uri = 'ui://turncompass/turncompass-3-beta1.html';
+const uri = 'ui://turncompass/turncompass-31-beta1.html';
 const mimeType = 'text/html;profile=mcp-app';
 const read = (file) => readFileSync(join(import.meta.dirname, file), 'utf8');
 const icon = {
   src: 'data:image/svg+xml;base64,' + Buffer.from(read('assets/logo.svg')).toString('base64'),
   mimeType: 'image/svg+xml',
 };
-const app = { name: 'turncompass', title: 'TurnCompass', version: '3.0.0-beta.1', icons: [icon] };
+const app = { name: 'turncompass', title: 'TurnCompass', version: '3.1.0-beta.1', icons: [icon] };
 const toolMeta = {
   ui: { resourceUri: uri, visibility: ['model', 'app'] },
   'openai/ui': { entrypoints: [{ type: 'thread' }] },

@@ -151,7 +151,7 @@ export function query(requests, onResult, { inspectHooks = false, timeout = 2400
     });
     send(
       'initialize',
-      { clientInfo: { name: 'turncompass', title: 'TurnCompass', version: '3.0.0-beta.1' },
+      { clientInfo: { name: 'turncompass', title: 'TurnCompass', version: '3.1.0-beta.1' },
         ...(inspectHooks ? { capabilities: { experimentalApi: true } } : {}) },
       1,
     );

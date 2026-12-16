@@ -4,37 +4,65 @@ import { createHash, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
-  existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync,
-  statSync, unlinkSync, writeFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export const dataDir = join(homedir(), 'Library', 'Application Support', 'TurnCompass');
 export const digest = (text) => createHash('sha256').update(text).digest('hex');
-export const active = (s) => ['waiting', 'running', 'reviewing', 'continuing'].includes(s?.status);
+export const active = (s) =>
+  ['waiting', 'running', 'reviewing', 'continuing', 'ready', 'suggested'].includes(s?.status);
+export const suspended = (s) => ['attention', 'paused'].includes(s?.status);
+export const ongoing = (s) => active(s) || suspended(s);
 export const retention = 24 * 3600_000;
 
-export function finish(s, status, message, now) {
+// A decision is a checkpoint. Keep the objective and acceptance criteria
+// available across MCP restarts and user turns, until explicitly finished.
+export function pause(s, status, message, now) {
   s.status = status;
   s.message = message;
-  s.finishedAt = now;
-  // Keep only a short label once no more reviews can occur.
-  delete s.goal;
+  s.pausedAt = now;
   delete s.reviewId;
   delete s.reviewUntil;
-  delete s.lastAnswer;
-  delete s.criteria;
+  delete s.delivery;
+  delete s.expected;
+  delete s.liveId;
+  delete s.provisional;
+  return s;
+}
+
+export function finish(s, status, message, now) {
+  pause(s, status, message, now);
+  delete s.pausedAt;
+  s.finishedAt = now;
+  for (const k of [
+    'goal',
+    'objective',
+    'lastAnswer',
+    'criteria',
+    'instructions',
+    'lastDraft',
+    'turn',
+    'decision',
+  ])
+    delete s[k];
   return s;
 }
 
 export function expire(s, now) {
   if (!active(s)) return s;
-  if (now >= s.deadline)
-    return finish(s, 'paused', s.status === 'waiting'
-      ? '等待下一条消息已超时，请重新开启。'
-      : '已到本次监督的时间上限，不会再接续。', now);
+  if (s.deadline && now >= s.deadline)
+    return pause(s, 'paused', '已到设定的跟进时长。可以调整设置后从这里继续。', s.deadline);
   if (s.status === 'reviewing' && now >= s.reviewUntil)
-    return finish(s, 'paused', '监督模型响应超时，已停止接续。', now);
+    return pause(s, 'paused', '本次复核超时，任务已保留。', s.reviewUntil);
   return s;
 }
 
@@ -51,9 +79,23 @@ export class PilotStore {
   load(file) {
     try {
       const s = JSON.parse(readFileSync(file, 'utf8'));
-      if (!s?.id || s.format !== 1 || !Array.isArray(s.rounds)) throw Error();
-      if (this.now() - s.createdAt >= retention) return null;
-      return expire(s, this.now());
+      if (!s?.id || ![1, 2].includes(s.format) || !Array.isArray(s.rounds)) throw Error();
+      const now = this.now();
+      if (s.format === 1) {
+        if (now - s.createdAt >= retention) return null;
+        // A one-shot suggestion from an older release never grants ongoing access.
+        if (s.status === 'suggested' || (s.mode === 'suggest' && active(s)))
+          pause(s, 'paused', '旧版的一次性建议已保留。请确认后再跟进。', s.finishedAt || s.createdAt);
+        s.format = 2;
+      }
+      expire(s, now);
+      if (
+        !active(s) &&
+        s.status !== 'attention' &&
+        now - (s.finishedAt || s.pausedAt || s.createdAt) >= retention
+      )
+        return null;
+      return s;
     } catch (e) {
       if (e.code === 'ENOENT') return null;
       throw Error('本地监督记录损坏，已停止接续。请清除记录后重试。');
@@ -86,14 +128,20 @@ export class PilotStore {
       const next = update(current);
       if (next === undefined) return current;
       if (next === null) {
-        try { unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+        try {
+          unlinkSync(file);
+        } catch (e) {
+          if (e.code !== 'ENOENT') throw e;
+        }
       } else {
         const temp = file + '.' + randomUUID();
         try {
           writeFileSync(temp, JSON.stringify(next), { flag: 'wx', mode: 0o600 });
           renameSync(temp, file);
         } finally {
-          try { unlinkSync(temp); } catch {}
+          try {
+            unlinkSync(temp);
+          } catch {}
         }
       }
       return next;
@@ -112,8 +160,10 @@ export class PilotStore {
           if (this.now() - statSync(path).mtimeMs < retention) continue;
           mkdirSync(lock, { mode: 0o700 });
           try {
-            if (this.now() - statSync(path).mtimeMs >= retention) unlinkSync(path);
-          } finally { rmdirSync(lock); }
+            if (this.now() - statSync(path).mtimeMs >= retention && !this.load(path)) unlinkSync(path);
+          } finally {
+            rmdirSync(lock);
+          }
         } catch {}
       }
     } catch {}

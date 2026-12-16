@@ -1,25 +1,24 @@
 import { Sessions } from './snapshots.mjs';
 import { Pilot, pilotReads, pilotWrites, view as pilotView } from './pilot.mjs';
 import { dataDir as root } from './pilot-store.mjs';
+import { budget } from './pilot-state.mjs';
 // Shared by the desktop client and the thread entrypoint. Only the host may set the
 // binding. Conversation texts do not travel to the model until start().
 import { boundProject } from './project.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync, existsSync, readFileSync, renameSync } from 'node:fs';
-import {
-  list,
-  thread,
-  models,
-  prepare,
-  scrub,
-  runAnalysis,
-  uuid,
-  prefs,
-  effortNames,
-} from './codex.mjs';
+import { list, thread, models, prepare, scrub, runAnalysis, uuid, prefs, effortNames } from './codex.mjs';
 const digest = (s) => createHash('sha256').update(s).digest('hex');
-const defaults = { save: false, auto: false, model: 'gpt-6.3-astra', level: 'medium', preference: '平衡' };
+const defaults = {
+  save: false,
+  auto: false,
+  model: 'gpt-6.3-astra',
+  level: 'medium',
+  preference: '平衡',
+  followMinutes: 0,
+  followLimit: 0,
+};
 function read(f, fallback) {
   if (!existsSync(f)) return fallback;
   try {
@@ -97,6 +96,11 @@ export class Service {
   }
   setPrefs(o) {
     const v = this.settings();
+    if (o.followMinutes !== undefined || o.followLimit !== undefined) {
+      const b = budget(o.followMinutes ?? v.followMinutes, o.followLimit ?? v.followLimit);
+      v.followMinutes = b.minutes;
+      v.followLimit = b.limit;
+    }
     if (typeof o.save === 'boolean') v.save = o.save;
     if (typeof o.auto === 'boolean') v.auto = o.auto;
 
@@ -207,8 +211,7 @@ export class Service {
   async handle(meta, op, data = {}) {
     const { tid, key } = this.identity(meta);
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('参数格式不正确。');
-    if (pilotReads.includes(op) || pilotWrites.includes(op))
-      return this.pilot.command(tid, op, data);
+    if (pilotReads.includes(op) || pilotWrites.includes(op)) return this.pilot.command(tid, op, data);
     switch (op) {
       case 'init': {
         const settings = this.settings();
@@ -310,6 +313,8 @@ export class Service {
           if (j.key === key && j.status !== 'running') this.jobs.delete(id);
         return { ok: true };
       case 'preferences':
+        if (data.taskId && tid && data.followMinutes !== undefined && data.followLimit !== undefined)
+          await this.pilot.configure(tid, data.taskId, budget(data.followMinutes, data.followLimit));
         return this.setPrefs(data);
       default:
         throw new Error('不支持的操作。');

@@ -40,5 +40,5 @@ touch "$folder/.turncompass-managed"
  let text="";process.stdin.on("data",c=>text+=c).on("end",()=>{
   const ok=JSON.parse(text).installed.find(x=>x.pluginId==="turncompass@turncompass-plugins"&&x.installed&&x.enabled&&x.version===require("./plugins/turncompass/plugin.json").version)
   if(!ok){console.error("未能确认已启用，请到插件目录检查。");process.exit(1)}
-  console.log("TurnCompass "+ok.version+" 已安装并启用。\n请在 ChatGPT 桌面版中新开 Codex 本地会话，点右侧新增标签，选择 TurnCompass。\n开启自动监督前，请在设置 → Hooks 审核 TurnCompass 的 UserPromptSubmit、Stop、Interrupt。")
+  console.log("TurnCompass "+ok.version+" 已安装并启用。\n请在 ChatGPT 桌面版中新开 Codex 本地会话，点右侧新增标签，选择 TurnCompass。\n使用半自动或全自动前，请在设置 → Hooks 审核 TurnCompass 的 UserPromptSubmit、Stop、Interrupt。")
  })'

@@ -25,7 +25,7 @@ with sync_playwright() as p:
         assert not F('#limit').count()
         expect(F('#supplement')).to_have_attribute('placeholder',__import__('re').compile('.*文档.*'))
         assert f.evaluate("document.documentElement.scrollWidth<=innerWidth")
-        expect(F('#mode button')).to_have_count(2)
+        expect(F('#mode button')).to_have_count(3)
         expect(F('#form textarea:visible')).to_have_count(1)
         expect(F('#optionsSummary')).to_contain_text('Astra')
         expect(F('#generateText')).to_have_text('生成下一步')

@@ -10,6 +10,7 @@ import signal
 import subprocess as sp
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CODEX = shutil.which('codex')
@@ -39,12 +40,13 @@ class Fixture(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         call_tool = False
+        commentary = False
         if '你是 TurnCompass。产出' in raw:
             calls.append(('planner', raw))
             text = json.dumps(dict(title='示例任务', model='GPT-6.3 Astra', effort='Medium',
                                    reason='用于测试', diagnosis='核对最新要求', steps=['检查'],
                                    checks=['可复现'], prompt='OPENING_ONE'), ensure_ascii=False)
-        elif 'TurnCompass 的独立验收人' in raw:
+        elif 'TurnCompass 的独立复核模型' in raw:
             calls.append(('judge', raw))
             if 'CANCEL_TEST' in raw or 'INTERRUPT_REVIEW' in raw:
                 review_wait.set()
@@ -53,7 +55,7 @@ class Fixture(BaseHTTPRequestHandler):
                 text = verdict('complete', '执行成功。', '', 'finish').replace('"basis": "answer"', '"basis": "observed"')
             elif 'CASE_ERROR' in raw:
                 text = 'invalid'
-            elif 'CASE_ASK' in raw:
+            elif 'CASE_ASK' in raw and 'GO_AHEAD' not in raw:
                 text = verdict('ask', '等待用户决定。', '是否采用新标题？', 'human')
             elif 'CASE_CAP' in raw:
                 text = verdict('continue', '还缺一项。', '补充第' + str(len(calls)) + '条。')
@@ -65,6 +67,12 @@ class Fixture(BaseHTTPRequestHandler):
                 text = verdict('continue', '第一版还缺少理由。', '再写一行说明名字的含义。')
         else:
             calls.append(('worker', raw))
+            if 'CASE_PROGRESS' in raw:
+                if len(calls) == 1:
+                    commentary = True
+                else:
+                    worker_wait.set()
+                    worker_release.wait(15)
             if ('CASE_INTERRUPT' in raw or 'CASE_STEER' in raw) and len(calls) == 1:
                 worker_wait.set()
                 worker_release.wait(12)
@@ -93,6 +101,16 @@ class Fixture(BaseHTTPRequestHandler):
             packets = [packets[0], dict(type='response.output_item.added', item=dict(run, arguments=''), output_index=0),
                        dict(type='response.output_item.done', item=run, output_index=0),
                        dict(type='response.completed', response=dict(id='resp_'+seq, status='completed', output=[run]))]
+        if commentary:
+            item['phase']='commentary'
+            item['content'][0]['text']='已取得两组对照数据，正在检查差异。'
+            run=dict(type='function_call',id='fc_preview',call_id='call_preview',name='exec_command',
+                     arguments=json.dumps(dict(cmd='printf PREVIEW_ONLY')),status='completed')
+            packets=[packets[0], dict(type='response.output_item.added',item=dict(item,content=[]),output_index=0),
+                     dict(type='response.output_item.done',item=item,output_index=0),
+                     dict(type='response.output_item.added',item=dict(run,arguments=''),output_index=1),
+                     dict(type='response.output_item.done',item=run,output_index=1),
+                     dict(type='response.completed',response=dict(id='resp_'+seq,status='completed',output=[item,run]))]
         try:
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')
@@ -144,7 +162,7 @@ class Client:
                 return response['result']
 
     def panel(self, thread, op, data=None, error=False):
-        name = 'turncompass_control' if op in ['pilotArm', 'pilotStop', 'pilotClear'] else 'turncompass_query'
+        name = 'turncompass_control' if op in ['pilotArm','pilotStop','pilotClear','pilotResume','pilotDispatch','pilotPulse','pilotPause','preferences'] else 'turncompass_query'
         result = self.rpc('mcpServer/tool/call', dict(server='turncompass', tool=name, threadId=thread,
                                                         arguments=dict(op=op, data=data or {})))
         if error:
@@ -213,6 +231,18 @@ stream_max_retries=0
             server.server_close()
 
 
+def trust_fixture(root, home, config, hooks):
+    # Trust only our three known fixture hooks, inside this temporary home.
+    assert config.resolve().is_relative_to(root)
+    for h in hooks:
+        assert h['pluginId'] == PLUGIN and Path(h['sourcePath']).is_relative_to(home/'plugins')
+        assert h["command"] == f'/bin/sh "{Path(h["sourcePath"]).parent.parent}/run.sh" --hook', h["command"]
+        decl, content = h['currentHash'].split('/')
+        with config.open('a') as dest:
+            dest.write('\n[hooks.state.' + json.dumps(h['key']) + ']\ntrusted_hash="' +
+                       decl + '"\ntrusted_content_hash="' + content + '"\n')
+
+
 def main():
     with isolated_plugin() as (root, home, cwd, env, config):
         c = Client(cwd, env)
@@ -228,15 +258,7 @@ def main():
             assert not calls
             print('PASS untrusted hooks cannot arm', flush=True)
             c.close()
-            # Trust only our three known fixture hooks, inside this temporary home.
-            assert config.resolve().is_relative_to(root)
-            for h in hooks:
-                assert h['pluginId'] == PLUGIN and Path(h['sourcePath']).is_relative_to(home/'plugins')
-                assert h["command"] == f'/bin/sh "{Path(h["sourcePath"]).parent.parent}/run.sh" --hook', h["command"]
-                decl, content = h['currentHash'].split('/')
-                with config.open('a') as dest:
-                    dest.write('\n[hooks.state.' + json.dumps(h['key']) + ']\ntrusted_hash="' +
-                               decl + '"\ntrusted_content_hash="' + content + '"\n')
+            trust_fixture(root,home,config,hooks)
             c = Client(cwd, env)
             t, other = c.thread(cwd), c.thread(cwd)
             assert c.panel(t, 'pilotReady')['ready']
@@ -264,8 +286,10 @@ def main():
                     c.wait(turn)
                     info = c.panel(alt, 'pilotStatus')['task']
                     assert info['rounds'][0]['observations'] == ['本地命令 · 退出码 7'], info
-                    assert info['status'] == 'attention' and not info['count'], info
-                    assert 'TEST_OUTPUT_SHOULD_STAY_LOCAL' not in calls[-1][1]
+                    assert info['status']=='attention' and info['count']==1,info
+                    assert info['rounds'][0]['evidenceCheck'] and info['rounds'][0]['kind']=='verify'
+                    assert '不要调用工具' in info['rounds'][0]['next']
+                    assert all('TEST_OUTPUT_SHOULD_STAY_LOCAL' not in raw for k,raw in calls if k=='judge')
                 else:
                     assert worker_wait.wait(8)
                     if case == 'CASE_INTERRUPT':
@@ -302,7 +326,7 @@ def main():
                 c.wait(turn)
                 result = c.panel(t, 'pilotStatus')['task']
                 assert (result['status'], len(result['rounds']), result['count']) == (status, rounds, count), (case, result)
-                assert not result['active'] and all('OTHER_PRIVATE' not in raw for _, raw in calls)
+                assert result['active'] == (case=='CASE_SUGGEST') and all('OTHER_PRIVATE' not in raw for _, raw in calls)
                 assert [k for k, _ in calls] == ['worker', 'judge'] * (count + 1), [k for k, _ in calls]
                 if count:
                     assert 'TurnCompass 独立复核建议' in calls[2][1]
@@ -310,8 +334,57 @@ def main():
                     calls.clear()
                     c.wait(c.start(t, 'ANOTHER_UNSUPERVISED_TASK'))
                     assert [k for k, _ in calls] == ['worker']
+                if case=='CASE_ASK':
+                    res = c.panel(t,'pilotResume',dict(id=state['id'],pausedAt=result['pausedAt'],text='GO_AHEAD'))
+                    assert res['send']=='GO_AHEAD'
+                    c.wait(c.start(t,res['send']))
+                    resumed = c.panel(t,'pilotStatus')['task']
+                    assert resumed['id']==state['id'] and resumed['status']=='complete' and resumed['count']==1,resumed
+                    assert len(resumed['rounds'])==3 and 'CASE_ASK' in calls[-1][1] and opts['criteria'] in calls[-1][1]
+                    print('PASS decision → resume → same goal and criteria → auto-continue → complete')
+                if case=='CASE_SUGGEST':
+                    c.wait(c.start(t,'manual follow-up'))
+                    again=c.panel(t,'pilotStatus')['task']
+                    assert again['status']=='suggested' and len(again['rounds'])==2 and again['count']==0
+                    assert 'manual follow-up' in calls[-1][1]
+                    c.panel(t,'pilotStop',dict(id=state['id']))
                 assert not c.panel(t, 'pilotClear', {'id': state['id']})['task']
                 print('PASS', case, status, 'reviews', rounds, 'continuations', count, flush=True)
+            late=c.thread(cwd)
+            worker_wait.clear()
+            worker_release.clear()
+            calls.clear()
+            turn=c.start(late,'CASE_STEER A name and a reason')
+            assert worker_wait.wait(8)
+            context=c.panel(late,'pilotContext')['current']
+            assert context['id']==turn and context['status']=='running',context
+            attached=c.panel(late,'pilotArm',dict(opts,target='current',turnId=turn))['task']
+            assert attached['status']=='running',attached
+            worker_release.set()
+            c.wait(turn)
+            lateResult=c.panel(late,'pilotStatus')['task']
+            assert lateResult['status']=='complete' and lateResult['count']==1,lateResult
+            print('PASS attach during active turn → review → automatic continuation → completion')
+            preview=c.thread(cwd)
+            calls.clear()
+            worker_wait.clear()
+            worker_release.clear()
+            watching=c.panel(preview,'pilotArm',dict(opts,mode='suggest'))['task']
+            activeTurn=c.start(preview,'CASE_PROGRESS please compare')
+            assert worker_wait.wait(7)
+            c.panel(preview,'pilotPulse',dict(id=watching['id']))
+            for i in range(30):
+                ready=c.panel(preview,'pilotStatus')['task']
+                if ready.get('provisional'):break
+                time.sleep(.1)
+            assert ready.get('provisional'),ready
+            assert '已取得两组对照数据' in calls[-1][1] and 'PREVIEW_ONLY' not in calls[-1][1]
+            worker_release.set()
+            c.wait(activeTurn)
+            latest=c.panel(preview,'pilotStatus')['task']
+            assert latest['status']=='suggested' and not latest.get('provisional') and not latest['count']
+            assert [kind for kind,_ in calls]==['worker','worker','judge','judge']
+            print('PASS visible interim commentary → provisional draft → final suggestion, no automatic messages')
             print('PASS thread binding, local installation, MCP controls, no cross-chat data')
         finally:
             review_release.set()
